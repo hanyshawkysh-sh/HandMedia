@@ -1,0 +1,2 @@
+rootProject.name = "HandMedia"
+include(":app")
