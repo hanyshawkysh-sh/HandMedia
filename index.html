@@ -12,6 +12,7 @@
       --text: #f3f5f8;
       --muted: #9aa2b1;
       --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.14);
       --badge-bg: #2a2414;
       --badge-text: #f5b942;
       --border: rgba(255, 255, 255, 0.08);
@@ -31,75 +32,103 @@
       display: flex;
       justify-content: center;
       align-items: flex-start;
-      padding: 24px 16px 56px;
+      padding: 20px 14px 56px;
     }
 
     .app {
       width: 100%;
-      max-width: 540px;
+      max-width: 560px;
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 22px;
-      padding: 24px 20px;
+      padding: 22px 18px;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
     }
 
     .header {
       text-align: center;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }
 
     .logo {
-      width: 56px;
-      height: 56px;
-      margin: 0 auto 12px;
+      width: 54px;
+      height: 54px;
+      margin: 0 auto 10px;
       border-radius: 16px;
       background: var(--accent);
       color: #07130e;
-      font-size: 28px;
+      font-size: 26px;
       font-weight: 800;
       display: grid;
       place-items: center;
     }
 
     .brand-title {
-      font-size: 26px;
+      font-size: 24px;
       font-weight: 800;
       color: var(--accent);
-      margin-bottom: 6px;
+      margin-bottom: 4px;
     }
 
     .subtitle {
-      font-size: 14px;
+      font-size: 13px;
       color: var(--muted);
       line-height: 1.5;
     }
 
     .status-badge {
       display: inline-block;
-      margin-top: 10px;
-      padding: 5px 12px;
+      margin-top: 8px;
+      padding: 4px 12px;
       border-radius: 999px;
       background: var(--badge-bg);
       color: var(--badge-text);
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 700;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: var(--card-2);
+      padding: 5px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .tab-btn {
+      padding: 10px 12px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #07130e;
     }
 
     .search-row {
       display: flex;
       gap: 8px;
-      margin-bottom: 18px;
+      margin-bottom: 10px;
     }
 
     .search-input {
       flex: 1;
-      padding: 13px 16px;
+      padding: 12px 14px;
       border-radius: 14px;
       border: 1px solid var(--border);
       background: var(--card-2);
       color: var(--text);
-      font-size: 15px;
+      font-size: 14px;
       outline: none;
       transition: border-color 0.2s ease;
     }
@@ -124,12 +153,35 @@
       flex-shrink: 0;
     }
 
+    .quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--muted);
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .chip:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
     .player-box {
       background: var(--card-2);
       border: 1px solid var(--border);
       border-radius: 16px;
       padding: 14px;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }
 
     .player-top {
@@ -140,8 +192,8 @@
     }
 
     .player-cover {
-      width: 54px;
-      height: 54px;
+      width: 56px;
+      height: 56px;
       border-radius: 12px;
       object-fit: cover;
       background: rgba(255, 255, 255, 0.06);
@@ -170,13 +222,34 @@
       text-overflow: ellipsis;
     }
 
-    audio {
+    .player-note {
+      font-size: 11px;
+      color: var(--badge-text);
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    audio,
+    video {
       width: 100%;
-      height: 38px;
+      border-radius: 12px;
+      background: #000;
+    }
+
+    audio {
+      height: 40px;
+    }
+
+    video {
+      max-height: 260px;
+    }
+
+    .hidden {
+      display: none !important;
     }
 
     .section-title {
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 700;
       color: var(--muted);
       margin-bottom: 10px;
@@ -189,20 +262,20 @@
     .list {
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      margin-bottom: 22px;
+      gap: 9px;
+      margin-bottom: 14px;
     }
 
     .item {
       background: var(--card-2);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 11px 12px;
+      padding: 10px 12px;
       cursor: pointer;
-      transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease;
+      transition: border-color 0.15s ease, background 0.15s ease;
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 11px;
     }
 
     .item:hover {
@@ -211,12 +284,12 @@
 
     .item.active {
       border-color: var(--accent);
-      background: rgba(16, 185, 129, 0.1);
+      background: var(--accent-soft);
     }
 
     .thumb {
-      width: 46px;
-      height: 46px;
+      width: 48px;
+      height: 48px;
       border-radius: 10px;
       object-fit: cover;
       background: rgba(255, 255, 255, 0.06);
@@ -247,12 +320,29 @@
 
     .tag {
       flex-shrink: 0;
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 700;
-      padding: 4px 9px;
+      padding: 4px 8px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.06);
+      background: rgba(255, 255, 255, 0.07);
       color: var(--text);
+    }
+
+    .more-btn {
+      width: 100%;
+      padding: 11px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-bottom: 18px;
+    }
+
+    .more-btn:hover {
+      border-color: var(--accent);
     }
 
     .similar-box {
@@ -276,37 +366,53 @@
     <header class="header">
       <div class="logo">H</div>
       <h1 class="brand-title">HandMedia</h1>
-      <p class="subtitle">ابحث عن أغنية أو مطرب أو عمل موسيقي واستمع للمعاينة والنتائج المشابهة</p>
-      <span class="status-badge">بحث حي متصل نشط</span>
+      <p class="subtitle">بحث صوت وفيديو محسّن مع نتائج مشابهة ومشغل مدمج للموبايل</p>
+      <span class="status-badge">صوت + فيديو + بحث محسّن</span>
     </header>
+
+    <div class="tabs">
+      <button id="audioTab" class="tab-btn active" type="button">🎵 صوت</button>
+      <button id="videoTab" class="tab-btn" type="button">🎬 فيديو</button>
+    </div>
 
     <form id="searchForm" class="search-row">
       <input
         id="searchInput"
         class="search-input"
         type="search"
-        placeholder="اكتب اسم أغنية أو مطرب..."
+        placeholder="اكتب اسم أغنية أو مطرب (مثال: أم كلثوم، فيروز...)"
         autocomplete="off"
       />
       <button type="submit" class="search-btn">بحث</button>
     </form>
 
+    <div class="quick-chips">
+      <button class="chip" type="button" data-q="أم كلثوم">أم كلثوم</button>
+      <button class="chip" type="button" data-q="فيروز">فيروز</button>
+      <button class="chip" type="button" data-q="عبد الحليم حافظ">عبد الحليم</button>
+      <button class="chip" type="button" data-q="عمرو دياب">عمرو دياب</button>
+      <button class="chip" type="button" data-q="وردة الجزائرية">وردة</button>
+    </div>
+
     <section class="player-box">
       <div class="player-top">
         <img id="playerCover" class="player-cover" src="" alt="غلاف" />
         <div class="player-info">
-          <div id="playerTitle" class="player-title">اختر أغنية للمعاينة</div>
-          <div id="playerArtist" class="player-artist">اضغط على أي نتيجة من القائمة</div>
+          <div id="playerTitle" class="player-title">اختر عملاً للتشغيل</div>
+          <div id="playerArtist" class="player-artist">اضغط على أي نتيجة من القائمة بالأسفل</div>
         </div>
       </div>
       <audio id="audioPlayer" controls preload="none"></audio>
+      <video id="videoPlayer" class="hidden" controls playsinline preload="none"></video>
+      <div class="player-note">ملاحظة: المقاطع المعروضة هي معاينات رسمية متاحة عبر واجهة iTunes المجانية.</div>
     </section>
 
     <div class="section-title">
-      <span>نتائج البحث</span>
+      <span id="resultsHeading">نتائج الصوت</span>
       <span id="resultsCount">0</span>
     </div>
     <div id="resultsList" class="list"></div>
+    <button id="loadMoreBtn" class="more-btn hidden" type="button">عرض المزيد من النتائج</button>
 
     <section class="similar-box">
       <div class="section-title">
@@ -320,43 +426,94 @@
   </main>
 
   <script>
+    const audioTab = document.getElementById("audioTab");
+    const videoTab = document.getElementById("videoTab");
     const searchForm = document.getElementById("searchForm");
     const searchInput = document.getElementById("searchInput");
+    const resultsHeading = document.getElementById("resultsHeading");
     const resultsList = document.getElementById("resultsList");
     const similarList = document.getElementById("similarList");
     const resultsCount = document.getElementById("resultsCount");
     const selectedLabel = document.getElementById("selectedLabel");
+    const loadMoreBtn = document.getElementById("loadMoreBtn");
     const audioPlayer = document.getElementById("audioPlayer");
+    const videoPlayer = document.getElementById("videoPlayer");
     const playerCover = document.getElementById("playerCover");
     const playerTitle = document.getElementById("playerTitle");
     const playerArtist = document.getElementById("playerArtist");
 
-    let currentResults = [];
+    let currentMode = "song"; // "song" or "musicVideo"
+    let allResults = [];
+    let visibleCount = 12;
     let selectedTrack = null;
     let searchTimer = null;
 
-    async function fetchTracks(term, limit = 12) {
-      const q = encodeURIComponent(term.trim());
-      const url = `https://itunes.apple.com/search?term=${q}&media=music&entity=song&limit=${limit}`;
+    // قاموس ذكي لتحسين البحث العربي والوصول للأعمال الأصلية بدقة أعلى
+    const artistMap = [
+      { keys: ["ام كلثوم", "أم كلثوم", "الست", "كوكب الشرق"], value: "Umm Kulthum" },
+      { keys: ["عبد الحليم", "عبدالحليم", "العندليب"], value: "Abdel Halim Hafez" },
+      { keys: ["فيروز"], value: "Fairuz" },
+      { keys: ["عمرو دياب"], value: "Amr Diab" },
+      { keys: ["وردة", "ورده"], value: "Warda" },
+      { keys: ["نجاة", "نجاه"], value: "Nagat El Saghira" },
+      { keys: ["شادية", "شاديه"], value: "Shadia" },
+      { keys: ["محمد عبد الوهاب", "عبدالوهاب"], value: "Mohammed Abdel Wahab" },
+      { keys: ["فريد الأطرش", "فريد الاطرش"], value: "Farid Al Atrash" },
+      { keys: ["تامر حسني"], value: "Tamer Hosny" },
+      { keys: ["محمد منير"], value: "Mohamed Mounir" }
+    ];
+
+    function normalizeArabicQuery(raw) {
+      let q = (raw || "").trim().toLowerCase();
+      if (!q) return "Umm Kulthum";
+
+      // إزالة كلمات عامة تضعف دقة البحث
+      q = q
+        .replace(/^(اغاني|أغاني|اغنية|أغنية|فيديو|فيديوهات|مقاطع|كليب|كليبات)\s+/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      for (const entry of artistMap) {
+        if (entry.keys.some((k) => q.includes(k))) {
+          return entry.value;
+        }
+      }
+
+      return q || "Umm Kulthum";
+    }
+
+    async function fetchMedia(term, mode = currentMode, limit = 30) {
+      const q = encodeURIComponent(term);
+      const mediaType = mode === "musicVideo" ? "musicVideo" : "music";
+      const entity = mode === "musicVideo" ? "musicVideo" : "song";
+      const url = `https://itunes.apple.com/search?term=${q}&media=${mediaType}&entity=${entity}&limit=${limit}`;
+
       const response = await fetch(url);
       if (!response.ok) {
         throw new Error("تعذر الوصول لخدمة البحث");
       }
+
       const data = await response.json();
-      return (data.results || []).filter((item) => item.trackName && item.artistName);
+      return (data.results || []).filter((item) => item.trackName && item.artistName && item.previewUrl);
     }
 
     function setActivePlayer(track) {
       selectedTrack = track;
       playerTitle.textContent = track.trackName;
-      playerArtist.textContent = `${track.artistName} • ${track.primaryGenreName || "موسيقى"}`;
+      playerArtist.textContent = `${track.artistName} • ${track.primaryGenreName || (currentMode === "musicVideo" ? "فيديو" : "صوت")}`;
       playerCover.src = track.artworkUrl100 || "";
       playerCover.alt = track.trackName;
 
-      if (track.previewUrl) {
-        audioPlayer.src = track.previewUrl;
+      if (currentMode === "musicVideo") {
+        audioPlayer.pause();
+        audioPlayer.classList.add("hidden");
+        videoPlayer.classList.remove("hidden");
+        videoPlayer.src = track.previewUrl;
       } else {
-        audioPlayer.removeAttribute("src");
+        videoPlayer.pause();
+        videoPlayer.classList.add("hidden");
+        audioPlayer.classList.remove("hidden");
+        audioPlayer.src = track.previewUrl;
       }
     }
 
@@ -369,6 +526,7 @@
       container.innerHTML = tracks
         .map((track, idx) => {
           const isSelected = selectedTrack && selectedTrack.trackId === track.trackId;
+          const badgeText = currentMode === "musicVideo" ? "فيديو" : (track.primaryGenreName || "أغنية");
           return `
             <div class="item ${isSelected ? "active" : ""}" data-index="${idx}">
               <img class="thumb" src="${track.artworkUrl100 || ""}" alt="${track.trackName}" />
@@ -376,7 +534,7 @@
                 <div class="item-title">${track.trackName}</div>
                 <div class="item-meta">${track.artistName}</div>
               </div>
-              <span class="tag">${track.primaryGenreName || "أغنية"}</span>
+              <span class="tag">${badgeText}</span>
             </div>
           `;
         })
@@ -402,15 +560,15 @@
 
       try {
         const artistQuery = `${track.artistName} ${track.primaryGenreName || ""}`.trim();
-        const rawSimilar = await fetchTracks(artistQuery, 10);
+        const rawSimilar = await fetchMedia(artistQuery, currentMode, 20);
         const filteredSimilar = rawSimilar
           .filter((item) => item.trackId !== track.trackId)
-          .slice(0, 5);
+          .slice(0, 10);
 
         renderTrackList(
           similarList,
           filteredSimilar,
-          "لا توجد أعمال مشابهة إضافية متاحة حالياً.",
+          "لا توجد أعمال مشابهة إضافية متاحة لهذا الاختيار.",
           (picked) => {
             setActivePlayer(picked);
             renderResults();
@@ -418,36 +576,47 @@
           }
         );
       } catch (err) {
-        similarList.innerHTML = '<div class="empty">تعذر تحميل النتائج المشابهة الآن.</div>';
+        similarList.innerHTML = '<div class="empty">تعذر تحميل النتائج المشابهة حالياً.</div>';
       }
     }
 
     function renderResults() {
-      resultsCount.textContent = currentResults.length;
+      resultsHeading.textContent = currentMode === "musicVideo" ? "نتائج الفيديو" : "نتائج الصوت";
+      resultsCount.textContent = allResults.length;
+
+      const slice = allResults.slice(0, visibleCount);
       renderTrackList(
         resultsList,
-        currentResults,
-        "لا توجد نتائج مطابقة، جرّب اسم أغنية أو مطرب آخر.",
+        slice,
+        "لا توجد نتائج مطابقة لهذا النوع، جرّب اسماً آخر أو بدّل بين الصوت والفيديو.",
         (picked) => {
           setActivePlayer(picked);
           renderResults();
           loadSimilarTracks(picked);
         }
       );
+
+      if (allResults.length > visibleCount) {
+        loadMoreBtn.classList.remove("hidden");
+      } else {
+        loadMoreBtn.classList.add("hidden");
+      }
     }
 
-    async function performSearch(query) {
-      const cleanQuery = query.trim() || "Amr Diab";
+    async function performSearch(rawQuery) {
+      const optimizedQuery = normalizeArabicQuery(rawQuery);
+      visibleCount = 12;
       resultsList.innerHTML = '<div class="empty">جاري البحث...</div>';
+      loadMoreBtn.classList.add("hidden");
 
       try {
-        currentResults = await fetchTracks(cleanQuery, 12);
+        allResults = await fetchMedia(optimizedQuery, currentMode, 30);
         renderResults();
 
-        if (currentResults.length > 0) {
-          setActivePlayer(currentResults[0]);
+        if (allResults.length > 0) {
+          setActivePlayer(allResults[0]);
           renderResults();
-          loadSimilarTracks(currentResults[0]);
+          loadSimilarTracks(allResults[0]);
         } else {
           loadSimilarTracks(null);
         }
@@ -456,6 +625,22 @@
         resultsList.innerHTML = '<div class="empty">حدث خطأ أثناء الاتصال بخدمة البحث. تأكد من الإنترنت وأعد المحاولة.</div>';
       }
     }
+
+    function switchMode(newMode) {
+      if (currentMode === newMode) return;
+      currentMode = newMode;
+      audioTab.classList.toggle("active", newMode === "song");
+      videoTab.classList.toggle("active", newMode === "musicVideo");
+      performSearch(searchInput.value);
+    }
+
+    audioTab.addEventListener("click", () => switchMode("song"));
+    videoTab.addEventListener("click", () => switchMode("musicVideo"));
+
+    loadMoreBtn.addEventListener("click", () => {
+      visibleCount += 12;
+      renderResults();
+    });
 
     searchForm.addEventListener("submit", (e) => {
       e.preventDefault();
@@ -471,7 +656,17 @@
       }, 450);
     });
 
-    performSearch("Fairuz");
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const q = chip.dataset.q;
+        searchInput.value = q;
+        performSearch(q);
+      });
+    });
+
+    // تحميل مبدئي بأعمال أم كلثوم
+    searchInput.value = "أم كلثوم";
+    performSearch("أم كلثوم");
   </script>
 </body>
 </html>
