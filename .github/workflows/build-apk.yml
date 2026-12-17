@@ -19,8 +19,13 @@ jobs:
           java-version: "17"
           distribution: "temurin"
 
-      - name: Setup Android SDK & Gradle
+      - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: ""
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Create Gradle Wrapper if missing
         run: |
