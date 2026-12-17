@@ -1,8 +1,11 @@
 package com.handmedia.app;
 
+import android.app.DownloadManager;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Environment;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
@@ -35,20 +38,46 @@ public class MainActivity extends AppCompatActivity {
             }
 
             if (content.startsWith("http://") || content.startsWith("https://")) {
-                statusText.setText("جاري فتح الرابط: " + content);
-                Toast.makeText(this, "تم تأكيد العنصر بنجاح — جاري الفتح", Toast.LENGTH_SHORT).show();
-                Intent browserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(content));
-                startActivity(browserIntent);
+                startDownload(content);
             } else {
                 String queryUrl = "https://www.google.com/search?q=" + Uri.encode(content);
                 statusText.setText("جاري البحث عن: " + content);
-                Toast.makeText(this, "تم تأكيد العنصر بنجاح — جاري البحث", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "جاري فتح البحث", Toast.LENGTH_SHORT).show();
                 Intent searchIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(queryUrl));
                 startActivity(searchIntent);
             }
         });
 
         handleIncomingIntent(getIntent());
+    }
+
+    private void startDownload(String url) {
+        try {
+            Uri uri = Uri.parse(url);
+            String fileName = "HandMedia_" + System.currentTimeMillis() + ".mp4";
+
+            DownloadManager.Request request = new DownloadManager.Request(uri);
+            request.setTitle("HandMedia Download");
+            request.setDescription(url);
+            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
+
+            DownloadManager dm = (DownloadManager) getSystemService(Context.CONTEXT_SERVICES_SERVICE);
+            if (dm == null) {
+                dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+            }
+
+            if (dm != null) {
+                dm.enqueue(request);
+                statusText.setText("تم إرسال طلب التحميل إلى مدير التنزيلات:\n" + fileName);
+                Toast.makeText(this, "بدأ التحميل", Toast.LENGTH_SHORT).show();
+            } else {
+                statusText.setText("تعذّر الوصول إلى مدير التنزيلات.");
+            }
+        } catch (Exception e) {
+            statusText.setText("تعذّر بدء التحميل لهذا الرابط مباشرة.");
+            Toast.makeText(this, "الرابط ليس ملفاً مباشراً للتحميل", Toast.LENGTH_SHORT).show();
+        }
     }
 
     @Override
