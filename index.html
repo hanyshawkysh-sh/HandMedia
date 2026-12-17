@@ -5,69 +5,355 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>HandMedia</title>
   <style>
-    body {
+    :root {
+      --bg: #0f1115;
+      --card: #181b22;
+      --card-2: #20242e;
+      --text: #f3f5f8;
+      --muted: #9aa2b1;
+      --accent: #10b981;
+      --badge-bg: #2a2414;
+      --badge-text: #f5b942;
+      --border: rgba(255, 255, 255, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
       margin: 0;
-      font-family: system-ui, -apple-system, sans-serif;
-      background-color: #0b0f14;
-      color: #ffffff;
-      display: flex;
+      padding: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
       min-height: 100vh;
-      align-items: center;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
       justify-content: center;
-      text-align: center;
-      padding: 20px;
+      align-items: flex-start;
+      padding: 24px 16px 48px;
     }
-    .box {
-      background: #141b23;
-      border: 1px solid #1f2937;
-      border-radius: 16px;
-      padding: 28px 22px;
-      max-width: 380px;
+
+    .app {
       width: 100%;
+      max-width: 520px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 24px 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
     }
+
+    .header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
     .logo {
       width: 56px;
       height: 56px;
-      margin: 0 auto 14px;
-      border-radius: 14px;
-      background: #10b981;
-      color: #0b0f14;
+      margin: 0 auto 12px;
+      border-radius: 16px;
+      background: var(--accent);
+      color: #07130e;
       font-size: 28px;
       font-weight: 800;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      display: grid;
+      place-items: center;
     }
-    h1 {
-      margin: 0 0 8px;
-      font-size: 24px;
-      color: #10b981;
+
+    .brand-title {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--accent);
+      margin-bottom: 6px;
     }
-    p {
-      margin: 0;
-      color: #cbd5e1;
-      font-size: 15px;
-      line-height: 1.6;
+
+    .subtitle {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.5;
     }
-    .badge {
+
+    .status-badge {
       display: inline-block;
-      margin-top: 14px;
-      padding: 6px 12px;
+      margin-top: 10px;
+      padding: 5px 12px;
       border-radius: 999px;
-      background: rgba(245, 158, 11, 0.15);
-      color: #f59e0b;
+      background: var(--badge-bg);
+      color: var(--badge-text);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .search-box {
+      margin-bottom: 18px;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      font-size: 15px;
+      outline: none;
+      transition: border-color 0.2s ease;
+    }
+
+    .search-input:focus {
+      border-color: var(--accent);
+    }
+
+    .search-input::placeholder {
+      color: var(--muted);
+    }
+
+    .section-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+
+    .item {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 14px;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .item:hover {
+      border-color: rgba(16, 185, 129, 0.45);
+    }
+
+    .item.active {
+      border-color: var(--accent);
+      background: rgba(16, 185, 129, 0.1);
+    }
+
+    .item-main {
+      min-width: 0;
+    }
+
+    .item-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+
+    .item-meta {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .tag {
+      flex-shrink: 0;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+    }
+
+    .similar-box {
+      border-top: 1px solid var(--border);
+      padding-top: 16px;
+    }
+
+    .empty {
+      text-align: center;
+      padding: 16px;
+      color: var(--muted);
       font-size: 13px;
-      font-weight: 600;
+      background: var(--card-2);
+      border-radius: 14px;
+      border: 1px dashed var(--border);
     }
   </style>
 </head>
 <body>
-  <div class="box">
-    <div class="logo">H</div>
-    <h1>HandMedia</h1>
-    <p>بداية المشروع على GitHub — خطوة بخطوة نحو تطبيق متكامل.</p>
-    <div class="badge">الخطوة 2 جاهزة</div>
-  </div>
+  <main class="app">
+    <header class="header">
+      <div class="logo">H</div>
+      <h1 class="brand-title">HandMedia</h1>
+      <p class="subtitle">ابحث عن عنصر أو اختره لعرض النتائج المشابهة فوراً</p>
+      <span class="status-badge">البحث والنتائج المشابهة جاهزة</span>
+    </header>
+
+    <div class="search-box">
+      <input
+        id="searchInput"
+        class="search-input"
+        type="search"
+        placeholder="ابحث بالاسم، النوع، أو الكلمات المفتاحية..."
+        autocomplete="off"
+      />
+    </div>
+
+    <div class="section-title">
+      <span>النتائج</span>
+      <span id="resultsCount">0</span>
+    </div>
+    <div id="resultsList" class="list"></div>
+
+    <section class="similar-box">
+      <div class="section-title">
+        <span>نتائج مشابهة</span>
+        <span id="selectedLabel">اختر عنصراً</span>
+      </div>
+      <div id="similarList" class="list">
+        <div class="empty">اضغط على أي عنصر في الأعلى لعرض العناصر المشابهة له.</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const mediaItems = [
+      { id: 1, title: "جلسة ليلية هادئة", category: "موسيقى", tags: ["هادئ", "ليل", "استرخاء"] },
+      { id: 2, title: "نبض الشارع السريع", category: "موسيقى", tags: ["إيقاع", "طاقة", "سريع"] },
+      { id: 3, title: "أصداء الماضي", category: "موسيقى", tags: ["هادئ", "ذكريات", "ليل"] },
+      { id: 4, title: "رحلة صباحية مشرقة", category: "مقاطع", tags: ["طاقة", "صباح", "إيجابي"] },
+      { id: 5, title: "خلف الكواليس", category: "مقاطع", tags: ["كواليس", "إبداع", "طاقة"] },
+      { id: 6, title: "سهر تحت النجوم", category: "موسيقى", tags: ["ليل", "استرخاء", "ذكريات"] }
+    ];
+
+    const searchInput = document.getElementById("searchInput");
+    const resultsList = document.getElementById("resultsList");
+    const similarList = document.getElementById("similarList");
+    const resultsCount = document.getElementById("resultsCount");
+    const selectedLabel = document.getElementById("selectedLabel");
+
+    let selectedId = null;
+
+    function normalize(text) {
+      return text.toLowerCase().trim();
+    }
+
+    function getFilteredItems(query) {
+      const q = normalize(query);
+      if (!q) return mediaItems;
+
+      return mediaItems.filter((item) => {
+        const inTitle = normalize(item.title).includes(q);
+        const inCategory = normalize(item.category).includes(q);
+        const inTags = item.tags.some((tag) => normalize(tag).includes(q));
+        return inTitle || inCategory || inTags;
+      });
+    }
+
+    function getSimilarItems(targetItem) {
+      return mediaItems
+        .filter((item) => item.id !== targetItem.id)
+        .map((item) => {
+          let score = 0;
+          if (item.category === targetItem.category) score += 2;
+          const sharedTags = item.tags.filter((tag) => targetItem.tags.includes(tag));
+          score += sharedTags.length;
+          return { item, score, sharedTags };
+        })
+        .filter((entry) => entry.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .map((entry) => entry.item);
+    }
+
+    function renderSimilar(targetItem) {
+      if (!targetItem) {
+        selectedLabel.textContent = "اختر عنصراً";
+        similarList.innerHTML = '<div class="empty">اضغط على أي عنصر في الأعلى لعرض العناصر المشابهة له.</div>';
+        return;
+      }
+
+      selectedLabel.textContent = `بناءً على: ${targetItem.title}`;
+      const similar = getSimilarItems(targetItem);
+
+      if (similar.length === 0) {
+        similarList.innerHTML = '<div class="empty">لا توجد عناصر مشابهة لهذا الاختيار حالياً.</div>';
+        return;
+      }
+
+      similarList.innerHTML = similar
+        .map(
+          (item) => `
+          <div class="item" data-id="${item.id}">
+            <div class="item-main">
+              <div class="item-title">${item.title}</div>
+              <div class="item-meta">${item.tags.join(" • ")}</div>
+            </div>
+            <span class="tag">${item.category}</span>
+          </div>
+        `
+        )
+        .join("");
+
+      similarList.querySelectorAll(".item").forEach((el) => {
+        el.addEventListener("click", () => {
+          const id = Number(el.dataset.id);
+          selectItem(id);
+        });
+      });
+    }
+
+    function renderResults() {
+      const filtered = getFilteredItems(searchInput.value);
+      resultsCount.textContent = filtered.length;
+
+      if (filtered.length === 0) {
+        resultsList.innerHTML = '<div class="empty">لا توجد نتائج مطابقة للبحث.</div>';
+        return;
+      }
+
+      resultsList.innerHTML = filtered
+        .map(
+          (item) => `
+          <div class="item ${item.id === selectedId ? "active" : ""}" data-id="${item.id}">
+            <div class="item-main">
+              <div class="item-title">${item.title}</div>
+              <div class="item-meta">${item.tags.join(" • ")}</div>
+            </div>
+            <span class="tag">${item.category}</span>
+          </div>
+        `
+        )
+        .join("");
+
+      resultsList.querySelectorAll(".item").forEach((el) => {
+        el.addEventListener("click", () => {
+          const id = Number(el.dataset.id);
+          selectItem(id);
+        });
+      });
+    }
+
+    function selectItem(id) {
+      selectedId = id;
+      const item = mediaItems.find((entry) => entry.id === id) || null;
+      renderResults();
+      renderSimilar(item);
+    }
+
+    searchInput.addEventListener("input", renderResults);
+
+    renderResults();
+    selectItem(mediaItems[0].id);
+  </script>
 </body>
 </html>
-
