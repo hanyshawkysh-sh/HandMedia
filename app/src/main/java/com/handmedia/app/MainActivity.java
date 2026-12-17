@@ -1,6 +1,7 @@
 package com.handmedia.app;
 
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
@@ -30,9 +31,20 @@ public class MainActivity extends AppCompatActivity {
             if (content.isEmpty()) {
                 statusText.setText("الصق رابطاً أو اكتب كلمة بحث أولاً.");
                 Toast.makeText(this, "الخانة فارغة", Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            if (content.startsWith("http://") || content.startsWith("https://")) {
+                statusText.setText("جاري فتح الرابط: " + content);
+                Toast.makeText(this, "تم تأكيد العنصر بنجاح — جاري الفتح", Toast.LENGTH_SHORT).show();
+                Intent browserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(content));
+                startActivity(browserIntent);
             } else {
-                statusText.setText("تم استلام العنصر: " + content);
-                Toast.makeText(this, "تم تأكيد العنصر بنجاح", Toast.LENGTH_SHORT).show();
+                String queryUrl = "https://www.google.com/search?q=" + Uri.encode(content);
+                statusText.setText("جاري البحث عن: " + content);
+                Toast.makeText(this, "تم تأكيد العنصر بنجاح — جاري البحث", Toast.LENGTH_SHORT).show();
+                Intent searchIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(queryUrl));
+                startActivity(searchIntent);
             }
         });
 
@@ -52,11 +64,21 @@ public class MainActivity extends AppCompatActivity {
             if (type != null && "text/plain".equals(type)) {
                 String sharedText = intent.getStringExtra(Intent.EXTRA_TEXT);
                 if (sharedText != null && !sharedText.trim().isEmpty()) {
-                    inputLink.setText(sharedText.trim());
+                    String cleaned = extractFirstUrlOrText(sharedText.trim());
+                    inputLink.setText(cleaned);
                     statusText.setText("تم استقبال المشاركة بنجاح من التطبيق الخارجي.");
                 }
             }
         }
+    }
+
+    private String extractFirstUrlOrText(String text) {
+        for (String part : text.split("\\s+")) {
+            if (part.startsWith("http://") || part.startsWith("https://")) {
+                return part;
+            }
+        }
+        return text;
     }
 
     private void hideKeyboard() {
