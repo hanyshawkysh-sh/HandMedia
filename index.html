@@ -31,12 +31,12 @@
       display: flex;
       justify-content: center;
       align-items: flex-start;
-      padding: 24px 16px 48px;
+      padding: 24px 16px 56px;
     }
 
     .app {
       width: 100%;
-      max-width: 520px;
+      max-width: 540px;
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 22px;
@@ -86,12 +86,14 @@
       font-weight: 700;
     }
 
-    .search-box {
+    .search-row {
+      display: flex;
+      gap: 8px;
       margin-bottom: 18px;
     }
 
     .search-input {
-      width: 100%;
+      flex: 1;
       padding: 13px 16px;
       border-radius: 14px;
       border: 1px solid var(--border);
@@ -110,6 +112,69 @@
       color: var(--muted);
     }
 
+    .search-btn {
+      padding: 0 16px;
+      border-radius: 14px;
+      border: none;
+      background: var(--accent);
+      color: #07130e;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .player-box {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 20px;
+    }
+
+    .player-top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .player-cover {
+      width: 54px;
+      height: 54px;
+      border-radius: 12px;
+      object-fit: cover;
+      background: rgba(255, 255, 255, 0.06);
+      flex-shrink: 0;
+    }
+
+    .player-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .player-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .player-artist {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    audio {
+      width: 100%;
+      height: 38px;
+    }
+
     .section-title {
       font-size: 14px;
       font-weight: 700;
@@ -118,6 +183,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
     }
 
     .list {
@@ -131,11 +197,10 @@
       background: var(--card-2);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 13px 14px;
+      padding: 11px 12px;
       cursor: pointer;
       transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease;
       display: flex;
-      justify-content: space-between;
       align-items: center;
       gap: 12px;
     }
@@ -149,19 +214,35 @@
       background: rgba(16, 185, 129, 0.1);
     }
 
+    .thumb {
+      width: 46px;
+      height: 46px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: rgba(255, 255, 255, 0.06);
+      flex-shrink: 0;
+    }
+
     .item-main {
       min-width: 0;
+      flex: 1;
     }
 
     .item-title {
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 700;
-      margin-bottom: 3px;
+      margin-bottom: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .item-meta {
       font-size: 12px;
       color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .tag {
@@ -195,22 +276,34 @@
     <header class="header">
       <div class="logo">H</div>
       <h1 class="brand-title">HandMedia</h1>
-      <p class="subtitle">ابحث عن عنصر أو اختره لعرض النتائج المشابهة فوراً</p>
-      <span class="status-badge">البحث والنتائج المشابهة جاهزة</span>
+      <p class="subtitle">ابحث عن أغنية أو مطرب أو عمل موسيقي واستمع للمعاينة والنتائج المشابهة</p>
+      <span class="status-badge">بحث حي متصل نشط</span>
     </header>
 
-    <div class="search-box">
+    <form id="searchForm" class="search-row">
       <input
         id="searchInput"
         class="search-input"
         type="search"
-        placeholder="ابحث بالاسم، النوع، أو الكلمات المفتاحية..."
+        placeholder="اكتب اسم أغنية أو مطرب..."
         autocomplete="off"
       />
-    </div>
+      <button type="submit" class="search-btn">بحث</button>
+    </form>
+
+    <section class="player-box">
+      <div class="player-top">
+        <img id="playerCover" class="player-cover" src="" alt="غلاف" />
+        <div class="player-info">
+          <div id="playerTitle" class="player-title">اختر أغنية للمعاينة</div>
+          <div id="playerArtist" class="player-artist">اضغط على أي نتيجة من القائمة</div>
+        </div>
+      </div>
+      <audio id="audioPlayer" controls preload="none"></audio>
+    </section>
 
     <div class="section-title">
-      <span>النتائج</span>
+      <span>نتائج البحث</span>
       <span id="resultsCount">0</span>
     </div>
     <div id="resultsList" class="list"></div>
@@ -221,139 +314,164 @@
         <span id="selectedLabel">اختر عنصراً</span>
       </div>
       <div id="similarList" class="list">
-        <div class="empty">اضغط على أي عنصر في الأعلى لعرض العناصر المشابهة له.</div>
+        <div class="empty">اختر أي نتيجة لعرض أعمال مشابهة لنفس المطرب أو التصنيف.</div>
       </div>
     </section>
   </main>
 
   <script>
-    const mediaItems = [
-      { id: 1, title: "جلسة ليلية هادئة", category: "موسيقى", tags: ["هادئ", "ليل", "استرخاء"] },
-      { id: 2, title: "نبض الشارع السريع", category: "موسيقى", tags: ["إيقاع", "طاقة", "سريع"] },
-      { id: 3, title: "أصداء الماضي", category: "موسيقى", tags: ["هادئ", "ذكريات", "ليل"] },
-      { id: 4, title: "رحلة صباحية مشرقة", category: "مقاطع", tags: ["طاقة", "صباح", "إيجابي"] },
-      { id: 5, title: "خلف الكواليس", category: "مقاطع", tags: ["كواليس", "إبداع", "طاقة"] },
-      { id: 6, title: "سهر تحت النجوم", category: "موسيقى", tags: ["ليل", "استرخاء", "ذكريات"] }
-    ];
-
+    const searchForm = document.getElementById("searchForm");
     const searchInput = document.getElementById("searchInput");
     const resultsList = document.getElementById("resultsList");
     const similarList = document.getElementById("similarList");
     const resultsCount = document.getElementById("resultsCount");
     const selectedLabel = document.getElementById("selectedLabel");
+    const audioPlayer = document.getElementById("audioPlayer");
+    const playerCover = document.getElementById("playerCover");
+    const playerTitle = document.getElementById("playerTitle");
+    const playerArtist = document.getElementById("playerArtist");
 
-    let selectedId = null;
+    let currentResults = [];
+    let selectedTrack = null;
+    let searchTimer = null;
 
-    function normalize(text) {
-      return text.toLowerCase().trim();
+    async function fetchTracks(term, limit = 12) {
+      const q = encodeURIComponent(term.trim());
+      const url = `https://itunes.apple.com/search?term=${q}&media=music&entity=song&limit=${limit}`;
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error("تعذر الوصول لخدمة البحث");
+      }
+      const data = await response.json();
+      return (data.results || []).filter((item) => item.trackName && item.artistName);
     }
 
-    function getFilteredItems(query) {
-      const q = normalize(query);
-      if (!q) return mediaItems;
+    function setActivePlayer(track) {
+      selectedTrack = track;
+      playerTitle.textContent = track.trackName;
+      playerArtist.textContent = `${track.artistName} • ${track.primaryGenreName || "موسيقى"}`;
+      playerCover.src = track.artworkUrl100 || "";
+      playerCover.alt = track.trackName;
 
-      return mediaItems.filter((item) => {
-        const inTitle = normalize(item.title).includes(q);
-        const inCategory = normalize(item.category).includes(q);
-        const inTags = item.tags.some((tag) => normalize(tag).includes(q));
-        return inTitle || inCategory || inTags;
-      });
+      if (track.previewUrl) {
+        audioPlayer.src = track.previewUrl;
+      } else {
+        audioPlayer.removeAttribute("src");
+      }
     }
 
-    function getSimilarItems(targetItem) {
-      return mediaItems
-        .filter((item) => item.id !== targetItem.id)
-        .map((item) => {
-          let score = 0;
-          if (item.category === targetItem.category) score += 2;
-          const sharedTags = item.tags.filter((tag) => targetItem.tags.includes(tag));
-          score += sharedTags.length;
-          return { item, score, sharedTags };
-        })
-        .filter((entry) => entry.score > 0)
-        .sort((a, b) => b.score - a.score)
-        .map((entry) => entry.item);
-    }
-
-    function renderSimilar(targetItem) {
-      if (!targetItem) {
-        selectedLabel.textContent = "اختر عنصراً";
-        similarList.innerHTML = '<div class="empty">اضغط على أي عنصر في الأعلى لعرض العناصر المشابهة له.</div>';
+    function renderTrackList(container, tracks, emptyText, onPick) {
+      if (!tracks.length) {
+        container.innerHTML = `<div class="empty">${emptyText}</div>`;
         return;
       }
 
-      selectedLabel.textContent = `بناءً على: ${targetItem.title}`;
-      const similar = getSimilarItems(targetItem);
-
-      if (similar.length === 0) {
-        similarList.innerHTML = '<div class="empty">لا توجد عناصر مشابهة لهذا الاختيار حالياً.</div>';
-        return;
-      }
-
-      similarList.innerHTML = similar
-        .map(
-          (item) => `
-          <div class="item" data-id="${item.id}">
-            <div class="item-main">
-              <div class="item-title">${item.title}</div>
-              <div class="item-meta">${item.tags.join(" • ")}</div>
+      container.innerHTML = tracks
+        .map((track, idx) => {
+          const isSelected = selectedTrack && selectedTrack.trackId === track.trackId;
+          return `
+            <div class="item ${isSelected ? "active" : ""}" data-index="${idx}">
+              <img class="thumb" src="${track.artworkUrl100 || ""}" alt="${track.trackName}" />
+              <div class="item-main">
+                <div class="item-title">${track.trackName}</div>
+                <div class="item-meta">${track.artistName}</div>
+              </div>
+              <span class="tag">${track.primaryGenreName || "أغنية"}</span>
             </div>
-            <span class="tag">${item.category}</span>
-          </div>
-        `
-        )
+          `;
+        })
         .join("");
 
-      similarList.querySelectorAll(".item").forEach((el) => {
+      container.querySelectorAll(".item").forEach((el) => {
         el.addEventListener("click", () => {
-          const id = Number(el.dataset.id);
-          selectItem(id);
+          const index = Number(el.dataset.index);
+          onPick(tracks[index]);
         });
       });
+    }
+
+    async function loadSimilarTracks(track) {
+      if (!track) {
+        selectedLabel.textContent = "اختر عنصراً";
+        similarList.innerHTML = '<div class="empty">اختر أي نتيجة لعرض أعمال مشابهة لنفس المطرب أو التصنيف.</div>';
+        return;
+      }
+
+      selectedLabel.textContent = `مشابه لـ: ${track.artistName}`;
+      similarList.innerHTML = '<div class="empty">جاري البحث عن نتائج مشابهة...</div>';
+
+      try {
+        const artistQuery = `${track.artistName} ${track.primaryGenreName || ""}`.trim();
+        const rawSimilar = await fetchTracks(artistQuery, 10);
+        const filteredSimilar = rawSimilar
+          .filter((item) => item.trackId !== track.trackId)
+          .slice(0, 5);
+
+        renderTrackList(
+          similarList,
+          filteredSimilar,
+          "لا توجد أعمال مشابهة إضافية متاحة حالياً.",
+          (picked) => {
+            setActivePlayer(picked);
+            renderResults();
+            loadSimilarTracks(picked);
+          }
+        );
+      } catch (err) {
+        similarList.innerHTML = '<div class="empty">تعذر تحميل النتائج المشابهة الآن.</div>';
+      }
     }
 
     function renderResults() {
-      const filtered = getFilteredItems(searchInput.value);
-      resultsCount.textContent = filtered.length;
+      resultsCount.textContent = currentResults.length;
+      renderTrackList(
+        resultsList,
+        currentResults,
+        "لا توجد نتائج مطابقة، جرّب اسم أغنية أو مطرب آخر.",
+        (picked) => {
+          setActivePlayer(picked);
+          renderResults();
+          loadSimilarTracks(picked);
+        }
+      );
+    }
 
-      if (filtered.length === 0) {
-        resultsList.innerHTML = '<div class="empty">لا توجد نتائج مطابقة للبحث.</div>';
-        return;
+    async function performSearch(query) {
+      const cleanQuery = query.trim() || "Amr Diab";
+      resultsList.innerHTML = '<div class="empty">جاري البحث...</div>';
+
+      try {
+        currentResults = await fetchTracks(cleanQuery, 12);
+        renderResults();
+
+        if (currentResults.length > 0) {
+          setActivePlayer(currentResults[0]);
+          renderResults();
+          loadSimilarTracks(currentResults[0]);
+        } else {
+          loadSimilarTracks(null);
+        }
+      } catch (err) {
+        resultsCount.textContent = "0";
+        resultsList.innerHTML = '<div class="empty">حدث خطأ أثناء الاتصال بخدمة البحث. تأكد من الإنترنت وأعد المحاولة.</div>';
       }
-
-      resultsList.innerHTML = filtered
-        .map(
-          (item) => `
-          <div class="item ${item.id === selectedId ? "active" : ""}" data-id="${item.id}">
-            <div class="item-main">
-              <div class="item-title">${item.title}</div>
-              <div class="item-meta">${item.tags.join(" • ")}</div>
-            </div>
-            <span class="tag">${item.category}</span>
-          </div>
-        `
-        )
-        .join("");
-
-      resultsList.querySelectorAll(".item").forEach((el) => {
-        el.addEventListener("click", () => {
-          const id = Number(el.dataset.id);
-          selectItem(id);
-        });
-      });
     }
 
-    function selectItem(id) {
-      selectedId = id;
-      const item = mediaItems.find((entry) => entry.id === id) || null;
-      renderResults();
-      renderSimilar(item);
-    }
+    searchForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      performSearch(searchInput.value);
+    });
 
-    searchInput.addEventListener("input", renderResults);
+    searchInput.addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        if (searchInput.value.trim().length >= 2) {
+          performSearch(searchInput.value);
+        }
+      }, 450);
+    });
 
-    renderResults();
-    selectItem(mediaItems[0].id);
+    performSearch("Fairuz");
   </script>
 </body>
 </html>
