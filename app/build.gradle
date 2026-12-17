@@ -7,7 +7,7 @@ android {
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.handmedia.app.v2"
+        applicationId "com.handmedia.app.v3"
         minSdk 24
         targetSdk 34
         versionCode 2
