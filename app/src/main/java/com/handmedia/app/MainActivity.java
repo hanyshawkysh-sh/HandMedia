@@ -78,7 +78,7 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout homeCenterContainer;
     private LinearLayout workspaceContainer;
 
-    // حاوية واحدة ثابتة للمتصفح/الفيديو (ننقلها بين الوضع الكامل والنافذة المنبثقة بدون إعادة بناء)
+    private FrameLayout pipCard;
     private FrameLayout browserHostFrame;
     private LinearLayout playerControlBar;
     private TextView playerBarTitle;
@@ -110,7 +110,6 @@ public class MainActivity extends AppCompatActivity {
         searchBtn = findViewById(R.id.searchBtn);
         statusText = findViewById(R.id.statusText);
 
-        // إخفاء أي عناصر قديمة أو أزرار عائمة مكررة
         FloatingActionButton legacyFab = findViewById(R.id.playerDownloadBtn);
         if (legacyFab != null) legacyFab.setVisibility(View.GONE);
 
@@ -166,6 +165,7 @@ public class MainActivity extends AppCompatActivity {
         buildSearchContainer();
         buildBrowserHostAndBar();
         buildHomeAndWorkspace();
+        buildPipCard();
         setupBrowser();
 
         mainColumn.addView(topBrandBar);
@@ -173,6 +173,7 @@ public class MainActivity extends AppCompatActivity {
         mainColumn.addView(workspaceContainer);
 
         rootOverlay.addView(mainColumn);
+        rootOverlay.addView(pipCard);
         originalLinear.addView(rootOverlay);
 
         bindSearchEvents();
@@ -212,7 +213,6 @@ public class MainActivity extends AppCompatActivity {
         appTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         topBrandBar.addView(appTitle);
 
-        // زر الرجوع متجه لليمين
         Button backBtn = new Button(this);
         backBtn.setText("رجوع →");
         backBtn.setAllCaps(false);
@@ -242,7 +242,6 @@ public class MainActivity extends AppCompatActivity {
             row.addView(searchInput);
         }
 
-        // حذف حرف تلو حرف (والضغط الطويل يمسح الكل)
         deleteCharBtn = new Button(this);
         deleteCharBtn.setText("×");
         deleteCharBtn.setTextSize(18f);
@@ -284,7 +283,6 @@ public class MainActivity extends AppCompatActivity {
         playerControlBar.setPadding(14, 10, 14, 10);
         playerControlBar.setVisibility(View.GONE);
 
-        // زر تحميل واحد فقط في شريط التشغيل
         singleDownloadBtn = new Button(this);
         singleDownloadBtn.setText("تحميل");
         singleDownloadBtn.setAllCaps(false);
@@ -326,19 +324,33 @@ public class MainActivity extends AppCompatActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
         ));
+    }
 
-        browserHostFrame.setOnTouchListener((v, event) -> {
+    private void buildPipCard() {
+        int w = (int) (getResources().getDisplayMetrics().widthPixels * 0.62f);
+        int h = (int) (w * 0.56f);
+
+        pipCard = new FrameLayout(this);
+        pipCard.setBackground(makePillDrawable(COLOR_BAR_NAVY, 18));
+        pipCard.setPadding(6, 6, 6, 6);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);
+        lp.gravity = Gravity.BOTTOM | Gravity.END;
+        lp.setMargins(24, 24, 24, 48);
+        pipCard.setLayoutParams(lp);
+        pipCard.setVisibility(View.GONE);
+
+        pipCard.setOnTouchListener((v, event) -> {
             if (!isPipMode) return false;
-            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) v.getLayoutParams();
+            FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) v.getLayoutParams();
             if (event.getAction() == MotionEvent.ACTION_DOWN) {
-                pipOffsetX = event.getRawX() - lp.leftMargin;
-                pipOffsetY = event.getRawY() - lp.topMargin;
+                pipOffsetX = event.getRawX() - p.leftMargin;
+                pipOffsetY = event.getRawY() - p.topMargin;
                 return true;
             } else if (event.getAction() == MotionEvent.ACTION_MOVE) {
-                lp.gravity = Gravity.TOP | Gravity.START;
-                lp.leftMargin = Math.max(0, (int) (event.getRawX() - pipOffsetX));
-                lp.topMargin = Math.max(120, (int) (event.getRawY() - pipOffsetY));
-                v.setLayoutParams(lp);
+                p.gravity = Gravity.TOP | Gravity.START;
+                p.leftMargin = Math.max(16, (int) (event.getRawX() - pipOffsetX));
+                p.topMargin = Math.max(140, (int) (event.getRawY() - pipOffsetY));
+                v.setLayoutParams(p);
                 return true;
             }
             return false;
@@ -382,7 +394,6 @@ public class MainActivity extends AppCompatActivity {
             statusText.setPadding(16, 4, 16, 4);
         }
 
-        // التشغيل أعلى الشاشة تحت اسم التطبيق مباشرةً، وباقي المساحة لتقليب النتائج
         workspaceContainer.addView(pageProgress);
         workspaceContainer.addView(playerControlBar);
         workspaceContainer.addView(browserHostFrame);
@@ -506,8 +517,7 @@ public class MainActivity extends AppCompatActivity {
         workspaceContainer.setVisibility(View.GONE);
         homeCenterContainer.setVisibility(View.VISIBLE);
 
-        int insertAt = homeCenterContainer.getChildCount() > 0 ? 0 : 0;
-        homeCenterContainer.addView(searchContainer, insertAt);
+        homeCenterContainer.addView(searchContainer, 0);
     }
 
     private void enterPipMode() {
@@ -519,19 +529,22 @@ public class MainActivity extends AppCompatActivity {
         }
         returnToHomeCenter();
 
-        int w = (int) (getResources().getDisplayMetrics().widthPixels * 0.56f);
-        int h = (int) (w * 0.62f);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);
-        lp.gravity = Gravity.BOTTOM | Gravity.END;
-        lp.setMargins(20, 20, 20, 36);
-        browserHostFrame.setLayoutParams(lp);
-        rootOverlay.addView(browserHostFrame);
+        browserHostFrame.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+        pipCard.removeAllViews();
+        pipCard.addView(browserHostFrame);
+        pipCard.setVisibility(View.VISIBLE);
+        browserView.onResume();
+        browserView.resumeTimers();
     }
 
     private void exitPipMode() {
         if (!isPipMode) return;
         isPipMode = false;
 
+        pipCard.setVisibility(View.GONE);
         if (browserHostFrame.getParent() instanceof ViewGroup) {
             ((ViewGroup) browserHostFrame.getParent()).removeView(browserHostFrame);
         }
@@ -543,6 +556,8 @@ public class MainActivity extends AppCompatActivity {
         ));
         int insertIndex = workspaceContainer.indexOfChild(playerControlBar) + 1;
         workspaceContainer.addView(browserHostFrame, Math.min(insertIndex, workspaceContainer.getChildCount()));
+        browserView.onResume();
+        browserView.resumeTimers();
     }
 
     private void renderSuggestions(String query) {
@@ -764,26 +779,22 @@ public class MainActivity extends AppCompatActivity {
         box.addView(head);
 
         TextView sub = new TextView(this);
-        sub.setText("الجودة المفضلة: " + prefQuality);
+        sub.setText("الجودة المفضلة: " + prefQuality + " • يُحفظ فقط إن وُجد ملف مباشر غير محمي");
         sub.setTextColor(COLOR_MUTED);
         sub.setPadding(0, 0, 0, 18);
         box.addView(sub);
 
         String direct = findBestDirectMediaUrl();
 
-        box.addView(makeSheetBtn("فيديو 1080p (~80MB)", () -> {
+        box.addView(makeSheetBtn("فيديو 1080p (ملف مباشر إن توفر)", () -> {
             enqueueDirectMedia(direct, sanitize(title) + "_1080p.mp4", "فيديو HD");
             dialog.dismiss();
         }));
-        box.addView(makeSheetBtn("فيديو 480p (~20MB)", () -> {
-            enqueueDirectMedia(direct, sanitize(title) + "_480p.mp4", "فيديو SD");
-            dialog.dismiss();
-        }));
-        box.addView(makeSheetBtn("صوت M4A (~5MB)", () -> {
+        box.addView(makeSheetBtn("صوت M4A (ملف مباشر إن توفر)", () -> {
             enqueueDirectMedia(direct, sanitize(title) + ".m4a", "صوت");
             dialog.dismiss();
         }));
-        box.addView(makeSheetBtn("نسخ الرابط / إرسال لأداة تحميل", () -> {
+        box.addView(makeSheetBtn("نسخ الرابط / مشاركة مع أداة تحميل", () -> {
             copyUrl(targetUrl);
             Intent share = new Intent(Intent.ACTION_SEND);
             share.setType("text/plain");
@@ -799,7 +810,11 @@ public class MainActivity extends AppCompatActivity {
 
     private String findBestDirectMediaUrl() {
         for (String u : detectedMediaUrls) {
-            if (u != null && !u.startsWith("blob:") && !u.contains("youtube.com") && !u.contains("facebook.com")) {
+            if (u != null && !u.startsWith("blob:")
+                    && !u.contains("youtube.com")
+                    && !u.contains("googlevideo.com")
+                    && !u.contains("facebook.com")
+                    && !u.contains("tiktok.com")) {
                 return u;
             }
         }
@@ -809,7 +824,7 @@ public class MainActivity extends AppCompatActivity {
     private void enqueueDirectMedia(String url, String fileName, String label) {
         if (url == null || url.isEmpty() || url.startsWith("blob:")) {
             copyUrl(currentPageUrl);
-            Toast.makeText(this, "هذا المصدر محمي من التنزيل المباشر — تم نسخ الرابط للمشاركة", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "هذا الفيديو محمي ولا يمكن حفظه كملف قابل للتشغيل مباشرة — تم نسخ الرابط", Toast.LENGTH_LONG).show();
             return;
         }
         try {
