@@ -62,10 +62,7 @@ public class MainActivity extends AppCompatActivity {
             request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
             request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
 
-            DownloadManager dm = (DownloadManager) getSystemService(Context.CONTEXT_SERVICES_SERVICE);
-            if (dm == null) {
-                dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
-            }
+            DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
 
             if (dm != null) {
                 dm.enqueue(request);
