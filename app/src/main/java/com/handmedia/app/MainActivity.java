@@ -26,7 +26,9 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.json.JSONArray;
@@ -34,7 +36,8 @@ import org.json.JSONObject;
 
 public class MainActivity extends AppCompatActivity {
 
-    private static final String ITUNES_SEARCH_URL = "https://itunes.apple.com/search?media=music&limit=20&term=";
+    private static final String ITUNES_ARTIST_URL = "https://itunes.apple.com/search?media=music&entity=song&attribute=artistTerm&limit=50&term=";
+    private static final String ITUNES_GENERAL_URL = "https://itunes.apple.com/search?media=music&entity=song&limit=50&term=";
 
     private EditText searchInput;
     private TextView statusText;
@@ -144,70 +147,97 @@ public class MainActivity extends AppCompatActivity {
         ));
     }
 
+    private String cleanArtistQuery(String raw) {
+        String q = raw == null ? "" : raw.trim();
+        q = q.replaceAll("^(أغاني|اغاني|أغنية|اغنية|البوم|ألبوم)\\s+", "");
+        q = q.replace('ى', 'ي');
+        return q.trim();
+    }
+
     private void runSearch(String query) {
-        String q = query == null ? "" : query.trim();
-        if (q.isEmpty()) {
+        String raw = query == null ? "" : query.trim();
+        if (raw.isEmpty()) {
             filteredItems.clear();
             filteredItems.addAll(allItems);
             adapter.notifyDataSetChanged();
             statusText.setText("عرض كل النتائج المتاحة (" + filteredItems.size() + ").");
             return;
         }
-        statusText.setText("جاري البحث عن \"" + q + "\"...");
-        fetchRemoteSearch(q);
+
+        String cleaned = cleanArtistQuery(raw);
+        statusText.setText("جاري البحث عن \"" + cleaned + "\"...");
+        fetchRemoteSearch(raw, cleaned);
     }
 
-    private void fetchRemoteSearch(String query) {
+    private void fetchRemoteSearch(String rawQuery, String cleanedQuery) {
         executor.execute(() -> {
-            List<MediaItem> remoteResults = new ArrayList<>();
-            HttpURLConnection conn = null;
+            Map<String, MediaItem> uniqueItems = new LinkedHashMap<>();
             try {
-                String encoded = URLEncoder.encode(query, "UTF-8");
-                URL url = new URL(ITUNES_SEARCH_URL + encoded);
-                conn = (HttpURLConnection) url.openConnection();
-                conn.setRequestMethod("GET");
-                conn.setConnectTimeout(10000);
-                conn.setReadTimeout(10000);
+                String encodedCleaned = URLEncoder.encode(cleanedQuery, "UTF-8");
+                String encodedRaw = URLEncoder.encode(rawQuery, "UTF-8");
 
-                if (conn.getResponseCode() == HttpURLConnection.HTTP_OK) {
-                    BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-                    StringBuilder sb = new StringBuilder();
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        sb.append(line);
-                    }
-                    reader.close();
-
-                    JSONObject root = new JSONObject(sb.toString());
-                    JSONArray results = root.optJSONArray("results");
-                    if (results != null) {
-                        for (int i = 0; i < results.length(); i++) {
-                            JSONObject obj = results.getJSONObject(i);
-                            String previewUrl = obj.optString("previewUrl", "");
-                            if (previewUrl.isEmpty()) continue;
-
-                            String trackName = obj.optString("trackName", "مقطع صوتي");
-                            String artistName = obj.optString("artistName", "");
-                            String title = artistName.isEmpty() ? trackName : (artistName + " - " + trackName);
-                            remoteResults.add(new MediaItem(title, "معاينة صوتية", previewUrl, previewUrl));
-                        }
-                    }
-
-                    runOnUiThread(() -> {
-                        filteredItems.clear();
-                        filteredItems.addAll(remoteResults);
-                        adapter.notifyDataSetChanged();
-                        statusText.setText("نتائج البحث عن \"" + query + "\": " + filteredItems.size());
-                    });
-                } else {
-                    runOnUiThread(() -> fallbackLocal(query));
+                fetchFromEndpoint(ITUNES_ARTIST_URL + encodedCleaned, uniqueItems);
+                if (uniqueItems.size() < 10) {
+                    fetchFromEndpoint(ITUNES_GENERAL_URL + encodedCleaned, uniqueItems);
                 }
+                if (!rawQuery.equals(cleanedQuery) && uniqueItems.size() < 10) {
+                    fetchFromEndpoint(ITUNES_GENERAL_URL + encodedRaw, uniqueItems);
+                }
+
+                List<MediaItem> remoteResults = new ArrayList<>(uniqueItems.values());
+                runOnUiThread(() -> {
+                    filteredItems.clear();
+                    filteredItems.addAll(remoteResults);
+                    adapter.notifyDataSetChanged();
+                    statusText.setText("نتائج البحث عن \"" + cleanedQuery + "\": " + filteredItems.size());
+                });
             } catch (Exception e) {
-                runOnUiThread(() -> fallbackLocal(query));
-            } finally {
-                if (conn != null) conn.disconnect();
+                runOnUiThread(() -> fallbackLocal(cleanedQuery));
             }
         });
+    }
+
+    private void fetchFromEndpoint(String endpointUrl, Map<String, MediaItem> outMap) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(endpointUrl);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(10000);
+
+            if (conn.getResponseCode() == HttpURLConnection.HTTP_OK) {
+                BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+                StringBuilder sb = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    sb.append(line);
+                }
+                reader.close();
+
+                JSONObject root = new JSONObject(sb.toString());
+                JSONArray results = root.optJSONArray("results");
+                if (results != null) {
+                    for (int i = 0; i < results.length(); i++) {
+                        JSONObject obj = results.getJSONObject(i);
+                        String previewUrl = obj.optString("previewUrl", "");
+                        if (previewUrl.isEmpty()) continue;
+
+                        String trackName = obj.optString("trackName", "مقطع صوتي");
+                        String artistName = obj.optString("artistName", "");
+                        String title = artistName.isEmpty() ? trackName : (artistName + " - " + trackName);
+                        String key = (artistName + "|" + trackName).toLowerCase();
+
+                        if (!outMap.containsKey(key)) {
+                            outMap.put(key, new MediaItem(title, "معاينة صوتية", previewUrl, previewUrl));
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
     }
 
     private void fallbackLocal(String q) {
