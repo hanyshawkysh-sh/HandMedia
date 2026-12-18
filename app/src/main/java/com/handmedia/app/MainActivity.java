@@ -2,9 +2,11 @@ package com.handmedia.app;
 
 import android.app.DownloadManager;
 import android.content.Context;
+import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
+import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
@@ -18,10 +20,22 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 public class MainActivity extends AppCompatActivity {
+
+    // استبدل هذا الرابط برابط خادمك أو الـ API الذي يرجّع مصفوفة JSON
+    private static final String SEARCH_API_BASE = "https://your-api-domain.example/search?q=";
 
     private EditText searchInput;
     private TextView statusText;
@@ -33,6 +47,8 @@ public class MainActivity extends AppCompatActivity {
     private final List<MediaItem> filteredItems = new ArrayList<>();
     private MediaAdapter adapter;
     private MediaItem currentPlayingItem;
+
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -47,9 +63,7 @@ public class MainActivity extends AppCompatActivity {
         playerDownloadBtn = findViewById(R.id.playerDownloadBtn);
         RecyclerView resultsRecycler = findViewById(R.id.resultsRecycler);
 
-        MediaController controller = new MediaController(this);
-        controller.setAnchorView(videoPlayer);
-        videoPlayer.setMediaController(controller);
+        setupPlayerListeners();
 
         seedSampleMedia();
         filteredItems.addAll(allItems);
@@ -85,6 +99,37 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+    private void setupPlayerListeners() {
+        MediaController controller = new MediaController(this);
+        controller.setAnchorView(videoPlayer);
+        videoPlayer.setMediaController(controller);
+
+        videoPlayer.setOnPreparedListener(mp -> {
+            playerPlaceholder.setVisibility(View.GONE);
+            if (currentPlayingItem != null) {
+                statusText.setText("يعمل الآن داخل التطبيق: " + currentPlayingItem.title);
+            }
+            mp.start();
+        });
+
+        videoPlayer.setOnInfoListener((mp, what, extra) -> {
+            if (what == MediaPlayer.MEDIA_INFO_BUFFERING_START) {
+                statusText.setText("جاري التحميل المؤقت (Buffering)...");
+            } else if (what == MediaPlayer.MEDIA_INFO_BUFFERING_END) {
+                statusText.setText("تم التحميل — جاري التشغيل.");
+            }
+            return false;
+        });
+
+        videoPlayer.setOnErrorListener((mp, what, extra) -> {
+            playerPlaceholder.setVisibility(View.VISIBLE);
+            playerPlaceholder.setText("تعذّر تشغيل المقطع (كود: " + what + "/" + extra + ")");
+            statusText.setText("فشل تشغيل الرابط inside VideoView. تأكد من الإنترنت وصيغة MP4.");
+            Toast.makeText(this, "تعذّر تشغيل الفيديو", Toast.LENGTH_SHORT).show();
+            return true;
+        });
+    }
+
     private void seedSampleMedia() {
         allItems.add(new MediaItem(
                 "عرض تجريبي - Big Buck Bunny",
@@ -107,31 +152,106 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void runSearch(String query) {
-        String q = query == null ? "" : query.trim().toLowerCase();
-        filteredItems.clear();
-
+        String q = query == null ? "" : query.trim();
         if (q.isEmpty()) {
+            filteredItems.clear();
             filteredItems.addAll(allItems);
+            adapter.notifyDataSetChanged();
             statusText.setText("عرض كل النتائج المتاحة داخل التطبيق (" + filteredItems.size() + ").");
-        } else {
-            for (MediaItem item : allItems) {
-                if (item.title.toLowerCase().contains(q) || item.duration.toLowerCase().contains(q)) {
-                    filteredItems.add(item);
-                }
+            return;
+        }
+
+        // إذا لم يتم وضع رابط API حقيقي بعد، ابحث محلياً في القائمة الحالية
+        if (SEARCH_API_BASE.contains("your-api-domain.example")) {
+            filterLocal(q);
+            return;
+        }
+
+        statusText.setText("جاري البحث عن \"" + q + "\"...");
+        fetchRemoteSearch(q);
+    }
+
+    private void filterLocal(String q) {
+        String lower = q.toLowerCase();
+        filteredItems.clear();
+        for (MediaItem item : allItems) {
+            if (item.title.toLowerCase().contains(lower) || item.duration.toLowerCase().contains(lower)) {
+                filteredItems.add(item);
             }
-            statusText.setText("نتائج البحث عن \"" + query.trim() + "\": " + filteredItems.size());
         }
         adapter.notifyDataSetChanged();
+        statusText.setText("نتائج البحث المحلي عن \"" + q + "\": " + filteredItems.size());
+    }
+
+    private void fetchRemoteSearch(String query) {
+        executor.execute(() -> {
+            List<MediaItem> remoteResults = new ArrayList<>();
+            HttpURLConnection conn = null;
+            try {
+                String encoded = URLEncoder.encode(query, "UTF-8");
+                URL url = new URL(SEARCH_API_BASE + encoded);
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setRequestMethod("GET");
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(10000);
+
+                int code = conn.getResponseCode();
+                if (code == HttpURLConnection.HTTP_OK) {
+                    BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+                    StringBuilder sb = new StringBuilder();
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        sb.append(line);
+                    }
+                    reader.close();
+
+                    JSONArray array = new JSONArray(sb.toString());
+                    for (int i = 0; i < array.length(); i++) {
+                        JSONObject obj = array.getJSONObject(i);
+                        String title = obj.optString("title", "بدون عنوان");
+                        String duration = obj.optString("duration", "غير معروف");
+                        String videoUrl = obj.optString("videoUrl", "");
+                        String audioUrl = obj.optString("audioUrl", videoUrl);
+                        if (!videoUrl.isEmpty()) {
+                            remoteResults.add(new MediaItem(title, duration, videoUrl, audioUrl));
+                        }
+                    }
+
+                    runOnUiThread(() -> {
+                        filteredItems.clear();
+                        filteredItems.addAll(remoteResults);
+                        adapter.notifyDataSetChanged();
+                        statusText.setText("نتائج البحث عن \"" + query + "\": " + filteredItems.size());
+                    });
+                } else {
+                    runOnUiThread(() -> {
+                        statusText.setText("تعذّر الاتصال بمصدر البحث (HTTP " + code + ") — عرض البحث المحلي.");
+                        filterLocal(query);
+                    });
+                }
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    statusText.setText("فشل جلب نتائج البحث — عرض البحث المحلي.");
+                    filterLocal(query);
+                });
+            } finally {
+                if (conn != null) {
+                    conn.disconnect();
+                }
+            }
+        });
     }
 
     private void playInApp(MediaItem item) {
         currentPlayingItem = item;
-        playerPlaceholder.setVisibility(android.view.View.GONE);
-        playerDownloadBtn.setVisibility(android.view.View.VISIBLE);
-        statusText.setText("جاري التشغيل داخل التطبيق: " + item.title);
+        playerPlaceholder.setVisibility(View.VISIBLE);
+        playerPlaceholder.setText("جاري تجهيز الفيديو...");
+        playerDownloadBtn.setVisibility(View.VISIBLE);
+        statusText.setText("جاري الاتصال برابط الفيديو: " + item.title);
 
+        videoPlayer.stopPlayback();
         videoPlayer.setVideoURI(Uri.parse(item.videoUrl));
-        videoPlayer.start();
+        videoPlayer.requestFocus();
     }
 
     private void showDownloadSheet(MediaItem item) {
@@ -190,5 +310,11 @@ public class MainActivity extends AppCompatActivity {
 
     private String sanitizeFileName(String title) {
         return title.replaceAll("[^a-zA-Z0-9\\u0600-\\u06FF_-]", "_");
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        executor.shutdownNow();
     }
 }
