@@ -5,10 +5,10 @@ import android.content.Context;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
-import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.MediaController;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -86,7 +86,6 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void seedSampleMedia() {
-        // استبدل هذه الروابط بروابط MP4 / صوت مباشرة من مصدرك أو API الخاص بك
         allItems.add(new MediaItem(
                 "عرض تجريبي - Big Buck Bunny",
                 "00:10 • MP4 مباشر",
@@ -127,8 +126,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void playInApp(MediaItem item) {
         currentPlayingItem = item;
-        playerPlaceholder.setVisibility(View.GONE);
-        playerDownloadBtn.setVisibility(View.VISIBLE);
+        playerPlaceholder.setVisibility(android.view.View.GONE);
+        playerDownloadBtn.setVisibility(android.view.View.VISIBLE);
         statusText.setText("جاري التشغيل داخل التطبيق: " + item.title);
 
         videoPlayer.setVideoURI(Uri.parse(item.videoUrl));
@@ -137,12 +136,9 @@ public class MainActivity extends AppCompatActivity {
 
     private void showDownloadSheet(MediaItem item) {
         BottomSheetDialog dialog = new BottomSheetDialog(this);
-        View sheetView = getLayoutInflater().inflate(R.layout.dialog_download_options_placeholder, null);
-        dialog.setContentView(sheetView);
 
-        // إنشاء أزرار الاختيار برمجياً لتجنب ملف XML إضافي إن لم يكن موجوداً
-        android.widget.LinearLayout container = new android.widget.LinearLayout(this);
-        container.setOrientation(android.widget.LinearLayout.VERTICAL);
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
         container.setPadding(48, 48, 48, 64);
 
         TextView titleView = new TextView(this);
