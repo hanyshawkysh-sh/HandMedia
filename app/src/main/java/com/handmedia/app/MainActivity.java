@@ -53,50 +53,49 @@ import java.util.regex.Pattern;
 
 public class MainActivity extends AppCompatActivity {
 
-    private static final String PREFS_NAME = "handmedia_v4_prefs";
+    private static final String PREFS_NAME = "handmedia_prefs";
     private static final String KEY_ENGINE = "search_engine";
     private static final String KEY_QUALITY = "default_quality";
     private static final String KEY_HOME_URL = "home_url";
     private static final String KEY_HISTORY = "search_history";
 
-    private static final int COLOR_BG_NAVY = Color.parseColor("#0B1528");
-    private static final int COLOR_CARD_NAVY = Color.parseColor("#13233F");
-    private static final int COLOR_BAR_NAVY = Color.parseColor("#0F1D36");
-    private static final int COLOR_ACCENT = Color.parseColor("#1E5AA8");
-    private static final int COLOR_TEXT = Color.parseColor("#E6EEF8");
-    private static final int COLOR_MUTED = Color.parseColor("#9DB0C9");
+    private static final int COLOR_BG_NAVY = Color.parseColor("#081120");
+    private static final int COLOR_CARD_NAVY = Color.parseColor("#11213A");
+    private static final int COLOR_BAR_NAVY = Color.parseColor("#0D1A30");
+    private static final int COLOR_ACCENT = Color.parseColor("#1B56A8");
+    private static final int COLOR_TEXT = Color.parseColor("#EAF1FA");
+    private static final int COLOR_MUTED = Color.parseColor("#9BB0CA");
 
     private FrameLayout rootOverlay;
     private LinearLayout mainColumn;
     private LinearLayout topBrandBar;
     private LinearLayout searchContainer;
     private EditText searchInput;
-    private Button clearSearchBtn;
+    private Button deleteCharBtn;
     private Button searchBtn;
     private LinearLayout suggestionsBox;
 
     private LinearLayout homeCenterContainer;
     private LinearLayout workspaceContainer;
-    private LinearLayout videoStageCard;
-    private TextView videoStageTitle;
-    private Button stageDownloadBtn;
-    private Button inlineAfterPlayDownloadBtn;
-    private boolean isPlayingMedia = false;
+
+    // حاوية واحدة ثابتة للمتصفح/الفيديو (ننقلها بين الوضع الكامل والنافذة المنبثقة بدون إعادة بناء)
+    private FrameLayout browserHostFrame;
+    private LinearLayout playerControlBar;
+    private TextView playerBarTitle;
+    private Button singleDownloadBtn;
 
     private TextView statusText;
     private ProgressBar pageProgress;
     private WebView browserView;
-    private FloatingActionButton playerDownloadBtn;
 
-    private LinearLayout floatingPipWindow;
-    private TextView pipTitleView;
-    private boolean isPipActive = false;
-    private float pipTouchOffsetX;
-    private float pipTouchOffsetY;
+    private boolean isPlayingMedia = false;
+    private boolean isPipMode = false;
+    private boolean searchDockedTop = false;
+    private float pipOffsetX;
+    private float pipOffsetY;
 
     private String currentPageUrl = "";
-    private String currentPageTitle = "HandMedia V4";
-    private boolean searchDockedTop = false;
+    private String currentPageTitle = "HandMedia";
     private final Set<String> detectedMediaUrls = new LinkedHashSet<>();
     private final List<String> searchHistory = new ArrayList<>();
 
@@ -110,9 +109,11 @@ public class MainActivity extends AppCompatActivity {
         searchInput = findViewById(R.id.searchInput);
         searchBtn = findViewById(R.id.searchBtn);
         statusText = findViewById(R.id.statusText);
-        playerDownloadBtn = findViewById(R.id.playerDownloadBtn);
 
-        // إخفاء أي حاوية فيديو سوداء قديمة بالكامل
+        // إخفاء أي عناصر قديمة أو أزرار عائمة مكررة
+        FloatingActionButton legacyFab = findViewById(R.id.playerDownloadBtn);
+        if (legacyFab != null) legacyFab.setVisibility(View.GONE);
+
         View playerPlaceholder = findViewById(R.id.playerPlaceholder);
         VideoView videoPlayer = findViewById(R.id.videoPlayer);
         if (playerPlaceholder != null) {
@@ -133,17 +134,14 @@ public class MainActivity extends AppCompatActivity {
                 ? (LinearLayout) resultsAnchor.getParent()
                 : new LinearLayout(this);
 
-        View searchBarRow = (searchInput != null && searchInput.getParent() instanceof ViewGroup)
-                ? (ViewGroup) searchInput.getParent()
-                : null;
-        if (searchBarRow != null && searchBarRow.getParent() instanceof ViewGroup) {
-            ((ViewGroup) searchBarRow.getParent()).removeView(searchBarRow);
+        if (searchInput != null && searchInput.getParent() instanceof ViewGroup) {
+            ((ViewGroup) searchInput.getParent()).removeView(searchInput);
+        }
+        if (searchBtn != null && searchBtn.getParent() instanceof ViewGroup) {
+            ((ViewGroup) searchBtn.getParent()).removeView(searchBtn);
         }
         if (statusText != null && statusText.getParent() instanceof ViewGroup) {
             ((ViewGroup) statusText.getParent()).removeView(statusText);
-        }
-        if (playerDownloadBtn != null && playerDownloadBtn.getParent() instanceof ViewGroup) {
-            ((ViewGroup) playerDownloadBtn.getParent()).removeView(playerDownloadBtn);
         }
 
         originalLinear.removeAllViews();
@@ -165,31 +163,16 @@ public class MainActivity extends AppCompatActivity {
         ));
 
         buildTopBrandBar();
-        buildSearchContainer(searchBarRow);
+        buildSearchContainer();
+        buildBrowserHostAndBar();
         buildHomeAndWorkspace();
         setupBrowser();
-        buildFloatingPipWindow();
 
         mainColumn.addView(topBrandBar);
         mainColumn.addView(homeCenterContainer);
         mainColumn.addView(workspaceContainer);
 
         rootOverlay.addView(mainColumn);
-        rootOverlay.addView(floatingPipWindow);
-
-        if (playerDownloadBtn != null) {
-            FrameLayout.LayoutParams fabLp = new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-            );
-            fabLp.gravity = Gravity.BOTTOM | Gravity.START;
-            fabLp.setMargins(36, 36, 36, 180);
-            playerDownloadBtn.setLayoutParams(fabLp);
-            playerDownloadBtn.setVisibility(View.GONE);
-            playerDownloadBtn.setOnClickListener(v -> showDownloadSheet(currentPageUrl, currentPageTitle));
-            rootOverlay.addView(playerDownloadBtn);
-        }
-
         originalLinear.addView(rootOverlay);
 
         bindSearchEvents();
@@ -209,84 +192,77 @@ public class MainActivity extends AppCompatActivity {
         topBrandBar.setOrientation(LinearLayout.HORIZONTAL);
         topBrandBar.setGravity(Gravity.CENTER_VERTICAL);
         topBrandBar.setBackgroundColor(COLOR_BAR_NAVY);
-        topBrandBar.setPadding(20, 18, 20, 18);
-
-        Button backBtn = new Button(this);
-        backBtn.setText("← رجوع");
-        backBtn.setAllCaps(false);
-        backBtn.setTextColor(COLOR_TEXT);
-        backBtn.setBackground(makePillDrawable(COLOR_CARD_NAVY, 24));
-        backBtn.setPadding(24, 8, 24, 8);
-        backBtn.setOnClickListener(v -> handleTopBackAction());
-        topBrandBar.addView(backBtn);
-
-        TextView appTitle = new TextView(this);
-        appTitle.setText("HandMedia V4");
-        appTitle.setTextColor(COLOR_TEXT);
-        appTitle.setTextSize(18f);
-        appTitle.setTypeface(null, Typeface.BOLD);
-        appTitle.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        appTitle.setLayoutParams(titleLp);
-        topBrandBar.addView(appTitle);
+        topBrandBar.setPadding(18, 16, 18, 16);
 
         Button settingsBtn = new Button(this);
         settingsBtn.setText("الإعدادات");
         settingsBtn.setAllCaps(false);
         settingsBtn.setTextColor(COLOR_TEXT);
-        settingsBtn.setBackground(makePillDrawable(COLOR_CARD_NAVY, 24));
-        settingsBtn.setPadding(24, 8, 24, 8);
+        settingsBtn.setBackground(makePillDrawable(COLOR_CARD_NAVY, 22));
+        settingsBtn.setPadding(22, 8, 22, 8);
         settingsBtn.setOnClickListener(v -> showSettingsSheet());
         topBrandBar.addView(settingsBtn);
+
+        TextView appTitle = new TextView(this);
+        appTitle.setText("HandMedia");
+        appTitle.setTextColor(COLOR_TEXT);
+        appTitle.setTextSize(19f);
+        appTitle.setTypeface(null, Typeface.BOLD);
+        appTitle.setGravity(Gravity.CENTER);
+        appTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        topBrandBar.addView(appTitle);
+
+        // زر الرجوع متجه لليمين
+        Button backBtn = new Button(this);
+        backBtn.setText("رجوع →");
+        backBtn.setAllCaps(false);
+        backBtn.setTextColor(COLOR_TEXT);
+        backBtn.setBackground(makePillDrawable(COLOR_CARD_NAVY, 22));
+        backBtn.setPadding(22, 8, 22, 8);
+        backBtn.setOnClickListener(v -> handleBackNavigation());
+        topBrandBar.addView(backBtn);
     }
 
-    private void buildSearchContainer(View originalSearchBar) {
+    private void buildSearchContainer() {
         searchContainer = new LinearLayout(this);
         searchContainer.setOrientation(LinearLayout.VERTICAL);
         searchContainer.setBackgroundColor(COLOR_CARD_NAVY);
-        searchContainer.setPadding(20, 16, 20, 16);
+        searchContainer.setPadding(18, 14, 18, 14);
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
 
         if (searchInput != null) {
-            if (searchInput.getParent() instanceof ViewGroup) {
-                ((ViewGroup) searchInput.getParent()).removeView(searchInput);
-            }
-            searchInput.setHint("ابحث عن أغنية أو الصق رابط...");
+            searchInput.setHint("ابحث أو الصق رابط...");
             searchInput.setTextColor(COLOR_TEXT);
             searchInput.setHintTextColor(COLOR_MUTED);
             searchInput.setBackgroundColor(Color.TRANSPARENT);
-            LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            searchInput.setLayoutParams(inputLp);
+            searchInput.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             row.addView(searchInput);
         }
 
-        clearSearchBtn = new Button(this);
-        clearSearchBtn.setText("×");
-        clearSearchBtn.setTextSize(18f);
-        clearSearchBtn.setTextColor(COLOR_TEXT);
-        clearSearchBtn.setBackgroundColor(Color.TRANSPARENT);
-        clearSearchBtn.setMinimumWidth(0);
-        clearSearchBtn.setMinWidth(0);
-        clearSearchBtn.setPadding(16, 4, 16, 4);
-        clearSearchBtn.setVisibility(View.GONE);
-        clearSearchBtn.setOnClickListener(v -> {
-            if (searchInput != null) {
-                searchInput.setText("");
-            }
-            renderSuggestions("");
+        // حذف حرف تلو حرف (والضغط الطويل يمسح الكل)
+        deleteCharBtn = new Button(this);
+        deleteCharBtn.setText("×");
+        deleteCharBtn.setTextSize(18f);
+        deleteCharBtn.setTextColor(COLOR_TEXT);
+        deleteCharBtn.setBackgroundColor(Color.TRANSPARENT);
+        deleteCharBtn.setMinimumWidth(0);
+        deleteCharBtn.setMinWidth(0);
+        deleteCharBtn.setPadding(14, 4, 14, 4);
+        deleteCharBtn.setVisibility(View.GONE);
+        deleteCharBtn.setOnClickListener(v -> deleteLastChar());
+        deleteCharBtn.setOnLongClickListener(v -> {
+            if (searchInput != null) searchInput.setText("");
+            return true;
         });
-        row.addView(clearSearchBtn);
+        row.addView(deleteCharBtn);
 
         if (searchBtn != null) {
-            if (searchBtn.getParent() instanceof ViewGroup) {
-                ((ViewGroup) searchBtn.getParent()).removeView(searchBtn);
-            }
             searchBtn.setTextColor(COLOR_TEXT);
-            searchBtn.setBackground(makePillDrawable(COLOR_ACCENT, 28));
-            searchBtn.setPadding(28, 10, 28, 10);
+            searchBtn.setBackground(makePillDrawable(COLOR_ACCENT, 26));
+            searchBtn.setPadding(26, 10, 26, 10);
             row.addView(searchBtn);
         }
 
@@ -294,33 +270,96 @@ public class MainActivity extends AppCompatActivity {
 
         suggestionsBox = new LinearLayout(this);
         suggestionsBox.setOrientation(LinearLayout.VERTICAL);
-        suggestionsBox.setPadding(0, 12, 0, 0);
+        suggestionsBox.setPadding(0, 10, 0, 0);
         searchContainer.addView(suggestionsBox);
+    }
+
+    private void buildBrowserHostAndBar() {
+        browserView = new WebView(this);
+
+        playerControlBar = new LinearLayout(this);
+        playerControlBar.setOrientation(LinearLayout.HORIZONTAL);
+        playerControlBar.setGravity(Gravity.CENTER_VERTICAL);
+        playerControlBar.setBackgroundColor(COLOR_BAR_NAVY);
+        playerControlBar.setPadding(14, 10, 14, 10);
+        playerControlBar.setVisibility(View.GONE);
+
+        // زر تحميل واحد فقط في شريط التشغيل
+        singleDownloadBtn = new Button(this);
+        singleDownloadBtn.setText("تحميل");
+        singleDownloadBtn.setAllCaps(false);
+        singleDownloadBtn.setTextColor(COLOR_TEXT);
+        singleDownloadBtn.setBackground(makePillDrawable(COLOR_ACCENT, 20));
+        singleDownloadBtn.setPadding(18, 6, 18, 6);
+        singleDownloadBtn.setOnClickListener(v -> showDownloadSheet(currentPageUrl, currentPageTitle));
+        playerControlBar.addView(singleDownloadBtn);
+
+        playerBarTitle = new TextView(this);
+        playerBarTitle.setText("HandMedia");
+        playerBarTitle.setTextColor(COLOR_TEXT);
+        playerBarTitle.setTextSize(13f);
+        playerBarTitle.setMaxLines(1);
+        playerBarTitle.setPadding(14, 0, 8, 0);
+        playerBarTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        playerControlBar.addView(playerBarTitle);
+
+        Button pipToggleBtn = new Button(this);
+        pipToggleBtn.setText("⤢");
+        pipToggleBtn.setTextColor(COLOR_TEXT);
+        pipToggleBtn.setBackgroundColor(Color.TRANSPARENT);
+        pipToggleBtn.setMinWidth(0);
+        pipToggleBtn.setPadding(10, 0, 10, 0);
+        pipToggleBtn.setOnClickListener(v -> {
+            if (isPipMode) exitPipMode();
+            else enterPipMode();
+        });
+        playerControlBar.addView(pipToggleBtn);
+
+        browserHostFrame = new FrameLayout(this);
+        browserHostFrame.setBackgroundColor(Color.BLACK);
+        browserHostFrame.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+        ));
+        browserHostFrame.addView(browserView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        browserHostFrame.setOnTouchListener((v, event) -> {
+            if (!isPipMode) return false;
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) v.getLayoutParams();
+            if (event.getAction() == MotionEvent.ACTION_DOWN) {
+                pipOffsetX = event.getRawX() - lp.leftMargin;
+                pipOffsetY = event.getRawY() - lp.topMargin;
+                return true;
+            } else if (event.getAction() == MotionEvent.ACTION_MOVE) {
+                lp.gravity = Gravity.TOP | Gravity.START;
+                lp.leftMargin = Math.max(0, (int) (event.getRawX() - pipOffsetX));
+                lp.topMargin = Math.max(120, (int) (event.getRawY() - pipOffsetY));
+                v.setLayoutParams(lp);
+                return true;
+            }
+            return false;
+        });
     }
 
     private void buildHomeAndWorkspace() {
         homeCenterContainer = new LinearLayout(this);
         homeCenterContainer.setOrientation(LinearLayout.VERTICAL);
         homeCenterContainer.setGravity(Gravity.CENTER);
-        homeCenterContainer.setPadding(28, 32, 28, 32);
+        homeCenterContainer.setPadding(24, 24, 24, 24);
         homeCenterContainer.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 0,
                 1f
         ));
 
-        TextView hint = new TextView(this);
-        hint.setText("ابحث في المنصات أو الصق رابطاً");
-        hint.setTextColor(COLOR_MUTED);
-        hint.setTextSize(15f);
-        hint.setGravity(Gravity.CENTER);
-        hint.setPadding(0, 0, 0, 20);
-        homeCenterContainer.addView(hint);
-
         homeCenterContainer.addView(searchContainer);
 
         HorizontalScrollView chips = buildPlatformsBar();
-        chips.setPadding(0, 20, 0, 0);
+        chips.setPadding(0, 18, 0, 0);
         homeCenterContainer.addView(chips);
 
         workspaceContainer = new LinearLayout(this);
@@ -332,84 +371,24 @@ public class MainActivity extends AppCompatActivity {
         ));
         workspaceContainer.setVisibility(View.GONE);
 
-        buildVideoStageCard();
-
         pageProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         pageProgress.setMax(100);
         pageProgress.setVisibility(View.GONE);
 
         if (statusText != null) {
             statusText.setTextColor(COLOR_MUTED);
-            statusText.setPadding(20, 8, 20, 8);
+            statusText.setTextSize(12f);
+            statusText.setMaxLines(1);
+            statusText.setPadding(16, 4, 16, 4);
         }
 
-        browserView = new WebView(this);
-        browserView.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                0,
-                1f
-        ));
-
+        // التشغيل أعلى الشاشة تحت اسم التطبيق مباشرةً، وباقي المساحة لتقليب النتائج
         workspaceContainer.addView(pageProgress);
+        workspaceContainer.addView(playerControlBar);
+        workspaceContainer.addView(browserHostFrame);
         if (statusText != null) {
             workspaceContainer.addView(statusText);
         }
-        workspaceContainer.addView(videoStageCard);
-        workspaceContainer.addView(browserView);
-    }
-
-    private void buildVideoStageCard() {
-        videoStageCard = new LinearLayout(this);
-        videoStageCard.setOrientation(LinearLayout.VERTICAL);
-        videoStageCard.setBackground(makePillDrawable(COLOR_CARD_NAVY, 18));
-        videoStageCard.setPadding(16, 14, 16, 14);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        lp.setMargins(16, 6, 16, 10);
-        videoStageCard.setLayoutParams(lp);
-        videoStageCard.setVisibility(View.GONE);
-
-        LinearLayout topRow = new LinearLayout(this);
-        topRow.setOrientation(LinearLayout.HORIZONTAL);
-        topRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        // زر التحميل يسار الشاشة قبل التشغيل
-        stageDownloadBtn = new Button(this);
-        stageDownloadBtn.setText("↓ تحميل");
-        stageDownloadBtn.setAllCaps(false);
-        stageDownloadBtn.setTextColor(COLOR_TEXT);
-        stageDownloadBtn.setBackground(makePillDrawable(COLOR_ACCENT, 20));
-        stageDownloadBtn.setPadding(20, 6, 20, 6);
-        stageDownloadBtn.setOnClickListener(v -> showDownloadSheet(currentPageUrl, currentPageTitle));
-        topRow.addView(stageDownloadBtn);
-
-        videoStageTitle = new TextView(this);
-        videoStageTitle.setText("معاينة الفيديو");
-        videoStageTitle.setTextColor(COLOR_TEXT);
-        videoStageTitle.setTextSize(14f);
-        videoStageTitle.setPadding(16, 0, 8, 0);
-        videoStageTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        topRow.addView(videoStageTitle);
-
-        videoStageCard.addView(topRow);
-
-        // زر التحميل أسفل نافذة التشغيل بعد بدء التشغيل
-        inlineAfterPlayDownloadBtn = new Button(this);
-        inlineAfterPlayDownloadBtn.setText("تحميل الفيديو / الصوت (جودة وسعة)");
-        inlineAfterPlayDownloadBtn.setAllCaps(false);
-        inlineAfterPlayDownloadBtn.setTextColor(COLOR_TEXT);
-        inlineAfterPlayDownloadBtn.setBackground(makePillDrawable(COLOR_ACCENT, 20));
-        LinearLayout.LayoutParams afterLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        afterLp.setMargins(0, 12, 0, 0);
-        inlineAfterPlayDownloadBtn.setLayoutParams(afterLp);
-        inlineAfterPlayDownloadBtn.setVisibility(View.GONE);
-        inlineAfterPlayDownloadBtn.setOnClickListener(v -> showDownloadSheet(currentPageUrl, currentPageTitle));
-        videoStageCard.addView(inlineAfterPlayDownloadBtn);
     }
 
     private HorizontalScrollView buildPlatformsBar() {
@@ -420,9 +399,9 @@ public class MainActivity extends AppCompatActivity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER);
 
-        row.addView(makeChip("يوتيوب", () -> openUrlInWorkspace("https://m.youtube.com")));
-        row.addView(makeChip("فيسبوك", () -> openUrlInWorkspace("https://m.facebook.com")));
-        row.addView(makeChip("تيك توك", () -> openUrlInWorkspace("https://www.tiktok.com")));
+        row.addView(makeChip("يوتيوب", () -> openUrl("https://m.youtube.com")));
+        row.addView(makeChip("فيسبوك", () -> openUrl("https://m.facebook.com")));
+        row.addView(makeChip("تيك توك", () -> openUrl("https://www.tiktok.com")));
 
         scroll.addView(row);
         return scroll;
@@ -433,7 +412,7 @@ public class MainActivity extends AppCompatActivity {
         b.setText(label);
         b.setAllCaps(false);
         b.setTextColor(COLOR_TEXT);
-        b.setBackground(makePillDrawable(COLOR_CARD_NAVY, 24));
+        b.setBackground(makePillDrawable(COLOR_CARD_NAVY, 22));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
@@ -444,108 +423,13 @@ public class MainActivity extends AppCompatActivity {
         return b;
     }
 
-    private void buildFloatingPipWindow() {
-        floatingPipWindow = new LinearLayout(this);
-        floatingPipWindow.setOrientation(LinearLayout.VERTICAL);
-        floatingPipWindow.setBackground(makePillDrawable(COLOR_BAR_NAVY, 22));
-        floatingPipWindow.setPadding(16, 12, 16, 14);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(520, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.gravity = Gravity.BOTTOM | Gravity.END;
-        lp.setMargins(24, 24, 24, 60);
-        floatingPipWindow.setLayoutParams(lp);
-        floatingPipWindow.setVisibility(View.GONE);
-
-        LinearLayout bar = new LinearLayout(this);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-
-        pipTitleView = new TextView(this);
-        pipTitleView.setText("تشغيل مستمر");
-        pipTitleView.setTextColor(COLOR_TEXT);
-        pipTitleView.setTextSize(12f);
-        pipTitleView.setMaxLines(1);
-        pipTitleView.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        bar.addView(pipTitleView);
-
-        Button expandBtn = new Button(this);
-        expandBtn.setText("⤢");
-        expandBtn.setTextColor(COLOR_TEXT);
-        expandBtn.setBackgroundColor(Color.TRANSPARENT);
-        expandBtn.setMinWidth(0);
-        expandBtn.setPadding(12, 0, 12, 0);
-        expandBtn.setOnClickListener(v -> restoreFromPip());
-        bar.addView(expandBtn);
-
-        Button closeBtn = new Button(this);
-        closeBtn.setText("×");
-        closeBtn.setTextColor(COLOR_TEXT);
-        closeBtn.setBackgroundColor(Color.TRANSPARENT);
-        closeBtn.setMinWidth(0);
-        closeBtn.setPadding(12, 0, 6, 0);
-        closeBtn.setOnClickListener(v -> dismissPip());
-        bar.addView(closeBtn);
-
-        floatingPipWindow.addView(bar);
-
-        floatingPipWindow.setOnTouchListener((v, event) -> {
-            FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) v.getLayoutParams();
-            if (event.getAction() == MotionEvent.ACTION_DOWN) {
-                pipTouchOffsetX = event.getRawX() - p.leftMargin;
-                pipTouchOffsetY = event.getRawY() - p.topMargin;
-                return true;
-            } else if (event.getAction() == MotionEvent.ACTION_MOVE) {
-                p.gravity = Gravity.TOP | Gravity.START;
-                p.leftMargin = Math.max(0, (int) (event.getRawX() - pipTouchOffsetX));
-                p.topMargin = Math.max(0, (int) (event.getRawY() - pipTouchOffsetY));
-                v.setLayoutParams(p);
-                return true;
-            }
-            return false;
-        });
-    }
-
-    private void moveBrowserToPip() {
-        if (browserView == null || isPipActive) return;
-        isPipActive = true;
-        if (browserView.getParent() instanceof ViewGroup) {
-            ((ViewGroup) browserView.getParent()).removeView(browserView);
+    private void deleteLastChar() {
+        if (searchInput == null) return;
+        Editable text = searchInput.getText();
+        int len = text.length();
+        if (len > 0) {
+            text.delete(len - 1, len);
         }
-        browserView.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                260
-        ));
-        pipTitleView.setText(currentPageTitle);
-        floatingPipWindow.addView(browserView);
-        floatingPipWindow.setVisibility(View.VISIBLE);
-    }
-
-    private void restoreFromPip() {
-        if (!isPipActive) return;
-        isPipActive = false;
-        floatingPipWindow.setVisibility(View.GONE);
-        if (browserView.getParent() instanceof ViewGroup) {
-            ((ViewGroup) browserView.getParent()).removeView(browserView);
-        }
-        browserView.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                0,
-                1f
-        ));
-        dockSearchToTop();
-        browserView.addView(new View(this)); // لا شيء
-        workspaceContainer.removeView(browserView);
-        workspaceContainer.addView(browserView);
-    }
-
-    private void dismissPip() {
-        isPipActive = false;
-        floatingPipWindow.setVisibility(View.GONE);
-        if (browserView.getParent() instanceof ViewGroup) {
-            ((ViewGroup) browserView.getParent()).removeView(browserView);
-        }
-        browserView.loadUrl("about:blank");
-        isPlayingMedia = false;
-        videoStageCard.setVisibility(View.GONE);
     }
 
     private void bindSearchEvents() {
@@ -572,7 +456,7 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
                 String txt = s == null ? "" : s.toString();
-                clearSearchBtn.setVisibility(txt.isEmpty() ? View.GONE : View.VISIBLE);
+                deleteCharBtn.setVisibility(txt.isEmpty() ? View.GONE : View.VISIBLE);
                 if (searchDockedTop) {
                     suggestionsBox.setVisibility(View.VISIBLE);
                     renderSuggestions(txt);
@@ -622,8 +506,43 @@ public class MainActivity extends AppCompatActivity {
         workspaceContainer.setVisibility(View.GONE);
         homeCenterContainer.setVisibility(View.VISIBLE);
 
-        int insertAt = homeCenterContainer.getChildCount() > 1 ? 1 : 0;
+        int insertAt = homeCenterContainer.getChildCount() > 0 ? 0 : 0;
         homeCenterContainer.addView(searchContainer, insertAt);
+    }
+
+    private void enterPipMode() {
+        if (isPipMode) return;
+        isPipMode = true;
+
+        if (browserHostFrame.getParent() instanceof ViewGroup) {
+            ((ViewGroup) browserHostFrame.getParent()).removeView(browserHostFrame);
+        }
+        returnToHomeCenter();
+
+        int w = (int) (getResources().getDisplayMetrics().widthPixels * 0.56f);
+        int h = (int) (w * 0.62f);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);
+        lp.gravity = Gravity.BOTTOM | Gravity.END;
+        lp.setMargins(20, 20, 20, 36);
+        browserHostFrame.setLayoutParams(lp);
+        rootOverlay.addView(browserHostFrame);
+    }
+
+    private void exitPipMode() {
+        if (!isPipMode) return;
+        isPipMode = false;
+
+        if (browserHostFrame.getParent() instanceof ViewGroup) {
+            ((ViewGroup) browserHostFrame.getParent()).removeView(browserHostFrame);
+        }
+        dockSearchToTop();
+        browserHostFrame.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+        ));
+        int insertIndex = workspaceContainer.indexOfChild(playerControlBar) + 1;
+        workspaceContainer.addView(browserHostFrame, Math.min(insertIndex, workspaceContainer.getChildCount()));
     }
 
     private void renderSuggestions(String query) {
@@ -636,30 +555,27 @@ public class MainActivity extends AppCompatActivity {
                 matches.add(h);
             }
         }
-
         if (matches.isEmpty()) return;
 
         TextView head = new TextView(this);
-        head.setText(q.isEmpty() ? "آخر عمليات البحث:" : "تطابق في البحث:");
+        head.setText(q.isEmpty() ? "آخر عمليات البحث:" : "نتائج مطابقة:");
         head.setTextColor(COLOR_MUTED);
         head.setTextSize(12f);
-        head.setPadding(4, 0, 4, 6);
         suggestionsBox.addView(head);
 
-        HorizontalScrollView rowScroll = new HorizontalScrollView(this);
-        rowScroll.setHorizontalScrollBarEnabled(false);
+        HorizontalScrollView scroll = new HorizontalScrollView(this);
+        scroll.setHorizontalScrollBarEnabled(false);
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
 
-        int limit = Math.min(matches.size(), 8);
-        for (int i = 0; i < limit; i++) {
+        for (int i = 0; i < Math.min(matches.size(), 10); i++) {
             String item = matches.get(i);
             Button chip = new Button(this);
             chip.setText(item);
             chip.setAllCaps(false);
             chip.setTextColor(COLOR_TEXT);
             chip.setBackground(makePillDrawable(COLOR_BAR_NAVY, 18));
-            chip.setPadding(20, 6, 20, 6);
+            chip.setPadding(18, 6, 18, 6);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
@@ -672,14 +588,14 @@ public class MainActivity extends AppCompatActivity {
             });
             row.addView(chip);
         }
-        rowScroll.addView(row);
-        suggestionsBox.addView(rowScroll);
+        scroll.addView(row);
+        suggestionsBox.addView(scroll);
     }
 
-    private void openUrlInWorkspace(String url) {
+    private void openUrl(String url) {
+        if (isPipMode) exitPipMode();
         dockSearchToTop();
         suggestionsBox.setVisibility(View.GONE);
-        if (isPipActive) restoreFromPip();
         browserView.loadUrl(url);
     }
 
@@ -688,9 +604,9 @@ public class MainActivity extends AppCompatActivity {
         if (input.isEmpty()) return;
 
         saveHistory(input);
+        if (isPipMode) exitPipMode();
         dockSearchToTop();
         suggestionsBox.setVisibility(View.GONE);
-        if (isPipActive) restoreFromPip();
 
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         String engine = prefs.getString(KEY_ENGINE, "https://m.youtube.com/results?search_query=");
@@ -712,8 +628,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void handleIncomingShare(Intent intent) {
         if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return;
-        String sharedText = intent.getStringExtra(Intent.EXTRA_TEXT);
-        String url = extractFirstUrl(sharedText);
+        String url = extractFirstUrl(intent.getStringExtra(Intent.EXTRA_TEXT));
         if (url != null) {
             currentPageUrl = url;
             currentPageTitle = "مشاركة خارجية";
@@ -756,7 +671,7 @@ public class MainActivity extends AppCompatActivity {
             public void onReceivedTitle(WebView view, String title) {
                 if (title != null && !title.trim().isEmpty()) {
                     currentPageTitle = title.trim();
-                    videoStageTitle.setText(currentPageTitle);
+                    playerBarTitle.setText(currentPageTitle);
                 }
             }
         });
@@ -766,9 +681,7 @@ public class MainActivity extends AppCompatActivity {
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 currentPageUrl = url;
                 isPlayingMedia = false;
-                inlineAfterPlayDownloadBtn.setVisibility(View.GONE);
-                if (playerDownloadBtn != null) playerDownloadBtn.setVisibility(View.GONE);
-                if (statusText != null) statusText.setText("جاري التحميل...");
+                if (statusText != null) statusText.setText(url);
                 inspectUrl(url);
             }
 
@@ -776,10 +689,8 @@ public class MainActivity extends AppCompatActivity {
             public void onPageFinished(WebView view, String url) {
                 currentPageUrl = url;
                 injectPlayWatcher();
-                if (statusText != null) statusText.setText(currentPageTitle);
                 if (url.contains("watch") || url.contains("reel") || url.contains("video") || url.contains("tiktok.com")) {
-                    videoStageCard.setVisibility(View.VISIBLE);
-                    if (playerDownloadBtn != null) playerDownloadBtn.setVisibility(View.VISIBLE);
+                    playerControlBar.setVisibility(View.VISIBLE);
                 }
             }
 
@@ -796,7 +707,7 @@ public class MainActivity extends AppCompatActivity {
         });
 
         browserView.setDownloadListener((url, ua, cd, mime, len) ->
-                enqueueMediaDownload(url, sanitize(currentPageTitle) + guessExt(url, mime), "ملف مباشر"));
+                enqueueDirectMedia(url, sanitize(currentPageTitle) + guessExt(url, mime), "ملف مباشر"));
     }
 
     private void injectPlayWatcher() {
@@ -818,9 +729,8 @@ public class MainActivity extends AppCompatActivity {
             }
             runOnUiThread(() -> {
                 isPlayingMedia = true;
-                videoStageCard.setVisibility(View.VISIBLE);
-                inlineAfterPlayDownloadBtn.setVisibility(View.VISIBLE);
-                if (playerDownloadBtn != null) playerDownloadBtn.setVisibility(View.VISIBLE);
+                playerControlBar.setVisibility(View.VISIBLE);
+                playerBarTitle.setText(currentPageTitle);
             });
         }
     }
@@ -830,8 +740,7 @@ public class MainActivity extends AppCompatActivity {
         String l = url.toLowerCase();
         if (l.contains(".mp4") || l.contains(".m4a") || l.contains(".mp3") || l.contains(".webm")) {
             detectedMediaUrls.add(url);
-            videoStageCard.setVisibility(View.VISIBLE);
-            if (playerDownloadBtn != null) playerDownloadBtn.setVisibility(View.VISIBLE);
+            playerControlBar.setVisibility(View.VISIBLE);
         }
     }
 
@@ -844,41 +753,37 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setBackgroundColor(COLOR_BAR_NAVY);
-        box.setPadding(40, 36, 40, 56);
+        box.setPadding(36, 32, 36, 48);
 
         TextView head = new TextView(this);
-        head.setText("خيارات التحميل والجودة — " + title);
+        head.setText("تحميل — " + title);
         head.setTextColor(COLOR_TEXT);
         head.setTextSize(16f);
         head.setTypeface(null, Typeface.BOLD);
-        head.setPadding(0, 0, 0, 10);
+        head.setPadding(0, 0, 0, 8);
         box.addView(head);
 
         TextView sub = new TextView(this);
-        sub.setText("المفضلة: " + prefQuality + " • ملاحظة: فيسبوك قد يحمي الروابط المباشرة");
+        sub.setText("الجودة المفضلة: " + prefQuality);
         sub.setTextColor(COLOR_MUTED);
-        sub.setPadding(0, 0, 0, 20);
+        sub.setPadding(0, 0, 0, 18);
         box.addView(sub);
 
-        String direct = detectedMediaUrls.isEmpty() ? null : detectedMediaUrls.iterator().next();
+        String direct = findBestDirectMediaUrl();
 
-        box.addView(makeSheetBtn("فيديو 1080p HD (سعة تقديرية ~80MB)", () -> {
-            enqueueMediaDownload(direct != null ? direct : targetUrl, sanitize(title) + "_1080p.mp4", "فيديو HD");
+        box.addView(makeSheetBtn("فيديو 1080p (~80MB)", () -> {
+            enqueueDirectMedia(direct, sanitize(title) + "_1080p.mp4", "فيديو HD");
             dialog.dismiss();
         }));
-        box.addView(makeSheetBtn("فيديو 720p HD (سعة تقديرية ~45MB)", () -> {
-            enqueueMediaDownload(direct != null ? direct : targetUrl, sanitize(title) + "_720p.mp4", "فيديو 720p");
+        box.addView(makeSheetBtn("فيديو 480p (~20MB)", () -> {
+            enqueueDirectMedia(direct, sanitize(title) + "_480p.mp4", "فيديو SD");
             dialog.dismiss();
         }));
-        box.addView(makeSheetBtn("فيديو 480p SD (سعة تقديرية ~20MB)", () -> {
-            enqueueMediaDownload(direct != null ? direct : targetUrl, sanitize(title) + "_480p.mp4", "فيديو SD");
+        box.addView(makeSheetBtn("صوت M4A (~5MB)", () -> {
+            enqueueDirectMedia(direct, sanitize(title) + ".m4a", "صوت");
             dialog.dismiss();
         }));
-        box.addView(makeSheetBtn("صوت فقط M4A (سعة تقديرية ~5MB)", () -> {
-            enqueueMediaDownload(direct != null ? direct : targetUrl, sanitize(title) + ".m4a", "صوت M4A");
-            dialog.dismiss();
-        }));
-        box.addView(makeSheetBtn("نسخ الرابط / مشاركة مع أداة تحميل", () -> {
+        box.addView(makeSheetBtn("نسخ الرابط / إرسال لأداة تحميل", () -> {
             copyUrl(targetUrl);
             Intent share = new Intent(Intent.ACTION_SEND);
             share.setType("text/plain");
@@ -892,20 +797,43 @@ public class MainActivity extends AppCompatActivity {
         dialog.show();
     }
 
-    private Button makeSheetBtn(String text, Runnable onClick) {
-        Button b = new Button(this);
-        b.setText(text);
-        b.setAllCaps(false);
-        b.setTextColor(COLOR_TEXT);
-        b.setBackground(makePillDrawable(COLOR_CARD_NAVY, 20));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        lp.setMargins(0, 0, 0, 14);
-        b.setLayoutParams(lp);
-        b.setOnClickListener(v -> onClick.run());
-        return b;
+    private String findBestDirectMediaUrl() {
+        for (String u : detectedMediaUrls) {
+            if (u != null && !u.startsWith("blob:") && !u.contains("youtube.com") && !u.contains("facebook.com")) {
+                return u;
+            }
+        }
+        return null;
+    }
+
+    private void enqueueDirectMedia(String url, String fileName, String label) {
+        if (url == null || url.isEmpty() || url.startsWith("blob:")) {
+            copyUrl(currentPageUrl);
+            Toast.makeText(this, "هذا المصدر محمي من التنزيل المباشر — تم نسخ الرابط للمشاركة", Toast.LENGTH_LONG).show();
+            return;
+        }
+        try {
+            String ext = guessExt(url, null).replace(".", "");
+            String mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
+            if (mime == null) mime = ext.equals("m4a") ? "audio/mp4" : "video/mp4";
+
+            DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
+            req.setTitle(fileName);
+            req.setDescription("HandMedia • " + label);
+            req.setMimeType(mime);
+            req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
+
+            DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+            if (dm != null) {
+                dm.enqueue(req);
+                Toast.makeText(this, "بدأ التحميل (" + label + ")", Toast.LENGTH_SHORT).show();
+                return;
+            }
+        } catch (Exception ignored) {
+        }
+        copyUrl(url);
+        Toast.makeText(this, "تعذّر حفظ الملف — تم نسخ الرابط", Toast.LENGTH_LONG).show();
     }
 
     private void showSettingsSheet() {
@@ -915,14 +843,14 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setBackgroundColor(COLOR_BAR_NAVY);
-        box.setPadding(40, 36, 40, 56);
+        box.setPadding(36, 32, 36, 48);
 
         TextView head = new TextView(this);
-        head.setText("إعدادات HandMedia V4");
+        head.setText("إعدادات HandMedia");
         head.setTextColor(COLOR_TEXT);
         head.setTextSize(18f);
         head.setTypeface(null, Typeface.BOLD);
-        head.setPadding(0, 0, 0, 20);
+        head.setPadding(0, 0, 0, 18);
         box.addView(head);
 
         box.addView(makeSheetBtn("محرك البحث: يوتيوب", () -> {
@@ -954,35 +882,20 @@ public class MainActivity extends AppCompatActivity {
         dialog.show();
     }
 
-    private void enqueueMediaDownload(String url, String fileName, String label) {
-        if (url == null || url.isEmpty() || url.startsWith("blob:")) {
-            copyUrl(currentPageUrl);
-            Toast.makeText(this, "رابط فيسبوك محمي — تم نسخ الرابط للمشاركة", Toast.LENGTH_LONG).show();
-            return;
-        }
-        try {
-            String ext = guessExt(url, null).replace(".", "");
-            String mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
-            if (mime == null) mime = ext.equals("m4a") ? "audio/mp4" : "video/mp4";
-
-            DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
-            req.setTitle(fileName);
-            req.setDescription("HandMedia V4 • " + label);
-            req.setMimeType(mime);
-            req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-            req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
-
-            DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
-            if (dm != null) {
-                dm.enqueue(req);
-                if (statusText != null) statusText.setText("بدأ التحميل: " + fileName);
-                Toast.makeText(this, "بدأ التحميل (" + label + ")", Toast.LENGTH_SHORT).show();
-                return;
-            }
-        } catch (Exception ignored) {
-        }
-        copyUrl(url);
-        Toast.makeText(this, "تعذّر التنزيل المباشر — تم نسخ الرابط", Toast.LENGTH_LONG).show();
+    private Button makeSheetBtn(String text, Runnable onClick) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setAllCaps(false);
+        b.setTextColor(COLOR_TEXT);
+        b.setBackground(makePillDrawable(COLOR_CARD_NAVY, 18));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        lp.setMargins(0, 0, 0, 12);
+        b.setLayoutParams(lp);
+        b.setOnClickListener(v -> onClick.run());
+        return b;
     }
 
     private void copyUrl(String text) {
@@ -1034,14 +947,13 @@ public class MainActivity extends AppCompatActivity {
         return title.replaceAll("[^a-zA-Z0-9\\u0600-\\u06FF_-]", "_");
     }
 
-    private void handleTopBackAction() {
-        if (isPipActive) {
-            restoreFromPip();
+    private void handleBackNavigation() {
+        if (isPipMode) {
+            exitPipMode();
             return;
         }
         if (isPlayingMedia && searchDockedTop) {
-            moveBrowserToPip();
-            returnToHomeCenter();
+            enterPipMode();
             return;
         }
         if (searchDockedTop && browserView != null && browserView.canGoBack()) {
@@ -1053,13 +965,12 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     public void onBackPressed() {
-        if (isPipActive) {
+        if (isPipMode) {
             super.onBackPressed();
             return;
         }
         if (isPlayingMedia && searchDockedTop) {
-            moveBrowserToPip();
-            returnToHomeCenter();
+            enterPipMode();
             return;
         }
         if (searchDockedTop && browserView != null && browserView.canGoBack()) {
