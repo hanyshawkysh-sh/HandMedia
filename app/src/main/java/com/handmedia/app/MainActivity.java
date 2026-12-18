@@ -34,8 +34,7 @@ import org.json.JSONObject;
 
 public class MainActivity extends AppCompatActivity {
 
-    // استبدل هذا الرابط برابط خادمك أو الـ API الذي يرجّع مصفوفة JSON
-    private static final String SEARCH_API_BASE = "https://your-api-domain.example/search?q=";
+    private static final String ITUNES_SEARCH_URL = "https://itunes.apple.com/search?media=music&limit=20&term=";
 
     private EditText searchInput;
     private TextView statusText;
@@ -124,8 +123,8 @@ public class MainActivity extends AppCompatActivity {
         videoPlayer.setOnErrorListener((mp, what, extra) -> {
             playerPlaceholder.setVisibility(View.VISIBLE);
             playerPlaceholder.setText("تعذّر تشغيل المقطع (كود: " + what + "/" + extra + ")");
-            statusText.setText("فشل تشغيل الرابط inside VideoView. تأكد من الإنترنت وصيغة MP4.");
-            Toast.makeText(this, "تعذّر تشغيل الفيديو", Toast.LENGTH_SHORT).show();
+            statusText.setText("فشل تشغيل الرابط داخل VideoView.");
+            Toast.makeText(this, "تعذّر تشغيل المقطع", Toast.LENGTH_SHORT).show();
             return true;
         });
     }
@@ -143,12 +142,6 @@ public class MainActivity extends AppCompatActivity {
                 "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
                 "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4"
         ));
-        allItems.add(new MediaItem(
-                "مقطع تجريبي - For Bigger Blazes",
-                "00:15 • MP4 مباشر",
-                "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
-                "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"
-        ));
     }
 
     private void runSearch(String query) {
@@ -157,30 +150,11 @@ public class MainActivity extends AppCompatActivity {
             filteredItems.clear();
             filteredItems.addAll(allItems);
             adapter.notifyDataSetChanged();
-            statusText.setText("عرض كل النتائج المتاحة داخل التطبيق (" + filteredItems.size() + ").");
+            statusText.setText("عرض كل النتائج المتاحة (" + filteredItems.size() + ").");
             return;
         }
-
-        // إذا لم يتم وضع رابط API حقيقي بعد، ابحث محلياً في القائمة الحالية
-        if (SEARCH_API_BASE.contains("your-api-domain.example")) {
-            filterLocal(q);
-            return;
-        }
-
         statusText.setText("جاري البحث عن \"" + q + "\"...");
         fetchRemoteSearch(q);
-    }
-
-    private void filterLocal(String q) {
-        String lower = q.toLowerCase();
-        filteredItems.clear();
-        for (MediaItem item : allItems) {
-            if (item.title.toLowerCase().contains(lower) || item.duration.toLowerCase().contains(lower)) {
-                filteredItems.add(item);
-            }
-        }
-        adapter.notifyDataSetChanged();
-        statusText.setText("نتائج البحث المحلي عن \"" + q + "\": " + filteredItems.size());
     }
 
     private void fetchRemoteSearch(String query) {
@@ -189,14 +163,13 @@ public class MainActivity extends AppCompatActivity {
             HttpURLConnection conn = null;
             try {
                 String encoded = URLEncoder.encode(query, "UTF-8");
-                URL url = new URL(SEARCH_API_BASE + encoded);
+                URL url = new URL(ITUNES_SEARCH_URL + encoded);
                 conn = (HttpURLConnection) url.openConnection();
                 conn.setRequestMethod("GET");
                 conn.setConnectTimeout(10000);
                 conn.setReadTimeout(10000);
 
-                int code = conn.getResponseCode();
-                if (code == HttpURLConnection.HTTP_OK) {
+                if (conn.getResponseCode() == HttpURLConnection.HTTP_OK) {
                     BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
                     StringBuilder sb = new StringBuilder();
                     String line;
@@ -205,15 +178,18 @@ public class MainActivity extends AppCompatActivity {
                     }
                     reader.close();
 
-                    JSONArray array = new JSONArray(sb.toString());
-                    for (int i = 0; i < array.length(); i++) {
-                        JSONObject obj = array.getJSONObject(i);
-                        String title = obj.optString("title", "بدون عنوان");
-                        String duration = obj.optString("duration", "غير معروف");
-                        String videoUrl = obj.optString("videoUrl", "");
-                        String audioUrl = obj.optString("audioUrl", videoUrl);
-                        if (!videoUrl.isEmpty()) {
-                            remoteResults.add(new MediaItem(title, duration, videoUrl, audioUrl));
+                    JSONObject root = new JSONObject(sb.toString());
+                    JSONArray results = root.optJSONArray("results");
+                    if (results != null) {
+                        for (int i = 0; i < results.length(); i++) {
+                            JSONObject obj = results.getJSONObject(i);
+                            String previewUrl = obj.optString("previewUrl", "");
+                            if (previewUrl.isEmpty()) continue;
+
+                            String trackName = obj.optString("trackName", "مقطع صوتي");
+                            String artistName = obj.optString("artistName", "");
+                            String title = artistName.isEmpty() ? trackName : (artistName + " - " + trackName);
+                            remoteResults.add(new MediaItem(title, "معاينة صوتية", previewUrl, previewUrl));
                         }
                     }
 
@@ -224,30 +200,34 @@ public class MainActivity extends AppCompatActivity {
                         statusText.setText("نتائج البحث عن \"" + query + "\": " + filteredItems.size());
                     });
                 } else {
-                    runOnUiThread(() -> {
-                        statusText.setText("تعذّر الاتصال بمصدر البحث (HTTP " + code + ") — عرض البحث المحلي.");
-                        filterLocal(query);
-                    });
+                    runOnUiThread(() -> fallbackLocal(query));
                 }
             } catch (Exception e) {
-                runOnUiThread(() -> {
-                    statusText.setText("فشل جلب نتائج البحث — عرض البحث المحلي.");
-                    filterLocal(query);
-                });
+                runOnUiThread(() -> fallbackLocal(query));
             } finally {
-                if (conn != null) {
-                    conn.disconnect();
-                }
+                if (conn != null) conn.disconnect();
             }
         });
+    }
+
+    private void fallbackLocal(String q) {
+        String lower = q.toLowerCase();
+        filteredItems.clear();
+        for (MediaItem item : allItems) {
+            if (item.title.toLowerCase().contains(lower)) {
+                filteredItems.add(item);
+            }
+        }
+        adapter.notifyDataSetChanged();
+        statusText.setText("تعذّر الاتصال — نتائج محلية عن \"" + q + "\": " + filteredItems.size());
     }
 
     private void playInApp(MediaItem item) {
         currentPlayingItem = item;
         playerPlaceholder.setVisibility(View.VISIBLE);
-        playerPlaceholder.setText("جاري تجهيز الفيديو...");
+        playerPlaceholder.setText("جاري تجهيز التشغيل...");
         playerDownloadBtn.setVisibility(View.VISIBLE);
-        statusText.setText("جاري الاتصال برابط الفيديو: " + item.title);
+        statusText.setText("جاري التشغيل: " + item.title);
 
         videoPlayer.stopPlayback();
         videoPlayer.setVideoURI(Uri.parse(item.videoUrl));
